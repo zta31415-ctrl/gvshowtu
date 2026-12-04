@@ -221,10 +221,11 @@ header .sp{flex:1}
 </div></div>
 
 <div class="veil" id="edV"><div class="sheet glass">
-  <h2>编辑气泡<button class="shx" data-close aria-label="关闭"><svg viewBox="0 0 16 16" fill="none" stroke="#333" stroke-width="2.2" stroke-linecap="round"><path d="M3 3l10 10M13 3L3 13"/></svg></button></h2>
+  <h2><span id="edTitle">编辑气泡</span><button class="shx" data-close aria-label="关闭"><svg viewBox="0 0 16 16" fill="none" stroke="#333" stroke-width="2.2" stroke-linecap="round"><path d="M3 3l10 10M13 3L3 13"/></svg></button></h2>
   <textarea id="edTxt"></textarea>
   <div class="grp" style="margin-top:10px" id="edRcRow"><div class="it"><span class="lb">状态</span><div class="seg" id="edSeg"></div></div></div>
-  <div class="btns"><button class="btn" id="edFlip">换到对方</button><button class="btn red" id="edDel">删除</button><span style="flex:1"></span><button class="btn" id="edCancel">取消</button><button class="btn pri" id="edSave">保存</button></div>
+  <div class="btns"><button class="btn" id="edBefore">在前面插入</button><button class="btn" id="edAfter">在后面插入</button></div>
+  <div class="btns" style="padding-top:0"><button class="btn" id="edFlip">换到对方</button><button class="btn red" id="edDel">删除</button><span style="flex:1"></span><button class="btn" id="edCancel">取消</button><button class="btn pri" id="edSave">保存</button></div>
 </div></div>
 
 <div id="pick"><div class="glass" id="pickTip"><span>在壁纸上按住拖动，松手取色</span><button id="pickX">取消</button></div><div id="ring"></div></div>
@@ -322,22 +323,45 @@ $('#side').addEventListener('click',()=>{side=side==='me'?'them':'me';drawSide()
 /* ---------- 气泡编辑 ---------- */
 let edI=-1,edR='read';
 const segs=(el,opts,cur,fn)=>{el.innerHTML=Object.entries(opts).map(([k,v])=>`<button data-k="${k}" class="${k===cur?'on':''}">${v}</button>`).join('');el.onclick=e=>{const b=e.target.closest('button');if(!b)return;el.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));fn(b.dataset.k)}};
-$('#chat').addEventListener('click',e=>{
-  const rc=e.target.closest('[data-rc]');
-  if(rc){const m=msgs[+rc.dataset.rc];m.r=m.r==='unread'?'read':'unread';save();render();return}
-  const b=e.target.closest('.bub');if(!b)return;
-  edI=+b.dataset.i;const m=msgs[edI];edR=m.r||'none';
+let edNew=false;
+function openEd(i,isNew){
+  edI=i;edNew=!!isNew;const m=msgs[edI];edR=m.r||'none';
+  $('#edTitle').textContent=isNew?'新气泡':'编辑气泡';
   $('#edTxt').value=m.x;
   $('#edRcRow').style.display=m.w==='me'?'':'none';
   segs($('#edSeg'),{read:'已读',unread:'未读',none:'不显示'},edR,k=>edR=k);
   $('#edFlip').textContent=m.w==='me'?'换到对方':'换到我方';
   $('#edV').classList.add('open');
+  if(isNew)$('#edTxt').focus();
+}
+$('#chat').addEventListener('click',e=>{
+  const rc=e.target.closest('[data-rc]');
+  if(rc){const m=msgs[+rc.dataset.rc];m.r=m.r==='unread'?'read':'unread';save();render();return}
+  const b=e.target.closest('.bub');if(!b)return;
+  openEd(+b.dataset.i,false);
 });
-const closeEd=()=>$('#edV').classList.remove('open');
-$('#edCancel').onclick=closeEd;
-$('#edSave').onclick=()=>{const m=msgs[edI];if(m){m.x=$('#edTxt').value;if(m.w==='me')m.r=edR}save();render();closeEd()};
-$('#edFlip').onclick=()=>{const m=msgs[edI];if(m){m.x=$('#edTxt').value;m.w=m.w==='me'?'them':'me';if(m.w==='me'&&!m.r)m.r=S.defRead}save();render();closeEd()};
-$('#edDel').onclick=()=>{msgs.splice(edI,1);save();render();closeEd()};
+function closeEd(){
+  const m=msgs[edI];
+  if(edNew&&m&&!m.x.trim()){msgs.splice(edI,1);save();render()}
+  edNew=false;$('#edV').classList.remove('open');unKb();
+}
+function unKb(){const a=document.activeElement;if(a&&a!==inp&&a.closest&&a.closest('.veil'))a.blur();root.style.setProperty('--skb','0px')}
+function keepEd(){const m=msgs[edI];if(m){m.x=$('#edTxt').value;if(m.w==='me')m.r=edR}}
+function insertAt(after){
+  keepEd();const cur=msgs[edI];if(!cur)return;
+  if(edNew&&!cur.x.trim()){msgs.splice(edI,1);if(!after)edI--;}
+  const at=Math.max(0,after?edI+1:edI);
+  const m={w:cur.w,x:''};if(m.w==='me')m.r=S.defRead;
+  msgs.splice(at,0,m);save();render();openEd(at,true);
+}
+$('#edBefore').onclick=()=>insertAt(false);
+$('#edAfter').onclick=()=>insertAt(true);
+$('#edCancel').onclick=()=>{if(!edNew){closeEd();return}msgs[edI].x='';closeEd()};
+$('#edSave').onclick=()=>{keepEd();save();render();closeEd()};
+$('#edFlip').onclick=()=>{const m=msgs[edI];if(!m)return;m.x=$('#edTxt').value;m.w=m.w==='me'?'them':'me';if(m.w==='me'&&!m.r)m.r=S.defRead;edR=m.r||'none';
+  $('#edRcRow').style.display=m.w==='me'?'':'none';segs($('#edSeg'),{read:'已读',unread:'未读',none:'不显示'},edR,k=>edR=k);
+  $('#edFlip').textContent=m.w==='me'?'换到对方':'换到我方';save();render()};
+$('#edDel').onclick=()=>{msgs.splice(edI,1);edNew=false;save();render();$('#edV').classList.remove('open');unKb()};
 
 /* ---------- 设置面板 ---------- */
 const setV=$('#setV');
@@ -353,8 +377,8 @@ function openSet(){
   drawFonts();drawPresets();setV.classList.add('open');
 }
 $('#more').onclick=openSet;$('#title').onclick=openSet;
-$('#setClose').onclick=()=>setV.classList.remove('open');
-[setV,$('#edV')].forEach(v=>v.addEventListener('click',e=>{if(e.target===v||e.target.closest('[data-close]'))v.classList.remove('open')}));
+$('#setClose').onclick=()=>{setV.classList.remove('open');unKb()};
+[setV,$('#edV')].forEach(v=>v.addEventListener('click',e=>{if(e.target===v||e.target.closest('[data-close]')){if(v.id==='edV')closeEd();else{v.classList.remove('open');unKb()}}}));
 const bind=(id,key,ev='input',fn=e=>e.target.value)=>$(id).addEventListener(ev,e=>{S[key]=fn(e);applyLook();drawSide();save()});
 bind('#cMe','me');bind('#cMeInk','meInk');bind('#cSend','send');bind('#cSendInk','sendInk');bind('#cThemInk','themInk');bind('#cTick','tick');
 bind('#sync','sync','change',e=>e.target.checked);
