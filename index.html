@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+ <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
@@ -147,7 +147,7 @@ header .sp{flex:1}
 
 <div class="veil" id="setV"><div class="sheet glass">
   <h2>设置</h2>
-  <h3>背景（不保存，每次重新选）</h3>
+  <h3>背景（只保留上一张，换新图会替换掉）</h3>
   <div class="grp">
     <div class="it"><span class="lb">背景图片</span><button class="btn sm" id="bgPick">选择图片</button><button class="btn sm" id="bgClr">清除</button></div>
     <div class="it"><label for="shadeR">压暗</label><input type="range" id="shadeR" min="0" max="0.6" step="0.02" value="0"></div>
@@ -384,9 +384,14 @@ $('#wipe').onclick=e=>{if(Date.now()-wipeArm<2500){msgs=[];save();render();e.tar
 
 /* ---------- 背景（不缓存） ---------- */
 $('#bgPick').onclick=()=>$('#bgFile').click();
+function setBg(blob){
+  const r=new FileReader();
+  r.onload=()=>{$('#bg').style.backgroundImage=`url("${r.result}")`;const im=new Image();im.onload=()=>{bgImg=im;drawPalette()};im.src=r.result};
+  r.readAsDataURL(blob);
+}
 $('#bgFile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
-  const r=new FileReader();r.onload=()=>{$('#bg').style.backgroundImage=`url("${r.result}")`;const im=new Image();im.onload=()=>{bgImg=im;drawPalette()};im.src=r.result};r.readAsDataURL(f)};
-$('#bgClr').onclick=()=>{$('#bg').style.backgroundImage='';bgImg=null;drawPalette()};
+  setBg(f);iPut('bg:last',f).catch(()=>{});};
+$('#bgClr').onclick=()=>{$('#bg').style.backgroundImage='';bgImg=null;drawPalette();iDel('bg:last').catch(()=>{})};
 $('#shadeR').oninput=e=>$('#shade').style.opacity=e.target.value;
 
 /* ---------- 字体（IndexedDB 缓存文件） ---------- */
@@ -571,6 +576,7 @@ $('#pal').addEventListener('click',e=>{const b=e.target.closest('[data-pal]');if
 applyLook();drawSide();render();grow();fit();setKb(0);
 requestAnimationFrame(()=>{const c=$('#chat');c.scrollTop=c.scrollHeight});
 if(active!=='sys')useFont(active);
+iGet('bg:last').then(b=>{if(b instanceof Blob&&!bgImg)setBg(b)}).catch(()=>{});
 
 /* 在 Claude 里打开时，把文案和设置同步到你的账号，换设备或清缓存也在 */
 (async()=>{
