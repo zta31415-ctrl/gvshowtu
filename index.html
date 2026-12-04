@@ -101,9 +101,9 @@ header .sp{flex:1}
 </div>
 
 <style>
-.veil{position:absolute;left:0;right:0;top:var(--top);height:var(--full);z-index:10;background:rgba(0,0,0,.18);display:none;align-items:flex-end;justify-content:center}
+.veil{position:absolute;left:0;right:0;top:var(--top);height:var(--full);z-index:10;background:rgba(0,0,0,.18);display:none;align-items:flex-end;justify-content:center;padding-bottom:var(--skb,0px);transition:padding-bottom .45s var(--spring)}
 .veil.open{display:flex}
-.sheet{width:min(100%,560px);max-height:86vh;overflow-y:auto;border-radius:28px 28px 0 0;padding:18px 18px calc(env(safe-area-inset-bottom) + 18px);background:rgba(250,250,252,.8)}
+.sheet{width:min(100%,560px);max-height:calc(var(--full) - var(--skb,0px) - env(safe-area-inset-top) - 24px);overflow-y:auto;border-radius:28px 28px 0 0;padding:18px 18px calc(env(safe-area-inset-bottom) + 18px);background:rgba(250,250,252,.8)}
 .sheet h2{margin:2px 4px 12px;font-size:20px;display:flex;align-items:center;justify-content:space-between;gap:10px}
 .shx{width:36px;height:36px;border-radius:50%;border:0;background:rgba(0,0,0,.07);display:grid;place-items:center;cursor:pointer;padding:0;flex:none}
 .shx svg{width:15px;height:15px}
@@ -494,6 +494,8 @@ function fit(){
   root.style.setProperty('--top',Math.max(0,(vv?vv.offsetTop:0)+(window.scrollY||0))+'px');
   if(window.scrollY||window.scrollX)window.scrollTo(0,0);
   const real=Math.max(0,Math.round(full-vh));
+  const ae=document.activeElement;
+  if(ae&&ae!==inp&&ae.closest&&ae.closest('.veil')&&real>120)root.style.setProperty('--skb',Math.max(0,real+(+S.kbGap||0))+'px');
   if(!kbOn)return;
   if(real>120){
     sawReal=true;
@@ -518,6 +520,9 @@ $('#back').onclick=dropKb;
 $('#chat').addEventListener('pointerdown',e=>{if(e.target.closest('[data-rc]'))e.preventDefault()});
 /* 点对话空白处收起键盘：检测不到键盘收起时（比如在 Claude 里）用这个把输入栏放回去 */
 $('#chat').addEventListener('click',e=>{if(kbOn&&!e.target.closest('.bub,[data-rc]'))dropKb()});
+/* 编辑面板里打字时，面板跟着键盘一起顶上去 */
+document.addEventListener('focusin',e=>{const t=e.target;if(t!==inp&&t.closest&&t.closest('.veil')&&/^(TEXTAREA|INPUT)$/.test(t.tagName)&&!/^(range|checkbox|color|file)$/.test(t.type)){root.style.setProperty('--skb',Math.max(0,guessKb()+(+S.kbGap||0))+'px');if(t.id==='edTxt')setTimeout(()=>t.scrollIntoView({block:'nearest'}),350)}});
+document.addEventListener('focusout',e=>{setTimeout(()=>{const a=document.activeElement;if(!(a&&a!==inp&&a.closest&&a.closest('.veil')&&/^(TEXTAREA|INPUT)$/.test(a.tagName)))root.style.setProperty('--skb','0px')},80)});
 const kbR=$('#kbR');
 $('#kbRow').style.display=inFrame?'':'none';
 $('#gapR').addEventListener('input',e=>{S.kbGap=+e.target.value;$('#gapV').textContent=(S.kbGap>0?'+':'')+S.kbGap;if(kbOn)setKb(kbPx);save()});
