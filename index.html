@@ -173,7 +173,8 @@ header .sp{flex:1}
 
   <h3>键盘</h3>
   <div class="grp">
-    <div class="it"><label for="kbR">键盘高度 <b id="kbV"></b></label><input type="range" id="kbR" min="160" max="560" step="1"></div>
+    <div class="it"><label for="gapR">底栏与键盘的距离 <b id="gapV"></b></label><input type="range" id="gapR" min="-40" max="30" step="1"></div>
+    <div class="it" id="kbRow"><label for="kbR">键盘高度 <b id="kbV"></b></label><input type="range" id="kbR" min="160" max="560" step="1"></div>
   </div>
   <p class="note" id="kbNote"></p>
 
@@ -240,7 +241,7 @@ const today=()=>{const d=new Date();return (d.getMonth()+1)+'/'+d.getDate()+' �
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 
 /* ---------- 状态与保存 ---------- */
-const DEF={me:'#adf5a0',meInk:'#111111',send:'#adf5a0',sendInk:'#4a4a4f',themInk:'#111111',tick:'#8e8e93',sync:true,alpha:.85,blur:22,title:'自言自语',date:'',ph:'今天有什么新想法？',showDate:true,showSide:true,tickStyle:'double',defRead:'read',lift:0,showPic:true,topAdj:0,rcfx:'soft',fs:16,kbManual:Math.round(Math.min(screen.height,900)*.41)};
+const DEF={me:'#adf5a0',meInk:'#111111',send:'#adf5a0',sendInk:'#4a4a4f',themInk:'#111111',tick:'#8e8e93',sync:true,alpha:.85,blur:22,title:'自言自语',date:'',ph:'今天有什么新想法？',showDate:true,showSide:true,tickStyle:'double',defRead:'read',lift:0,kbGap:-8,showPic:true,topAdj:0,rcfx:'soft',fs:16,kbManual:Math.round(Math.min(screen.height,900)*.41)};
 const DEMO=[{w:'me',x:'到家了吗',r:'read'},{w:'them',x:'刚到，路上好堵'},{w:'me',x:'换了新键盘皮肤，打字声音好好听',r:'read'},{w:'them',x:'截图给我看看！'},{w:'me',x:'等我截一组秀图',r:'unread'}];
 const S=Object.assign({},DEF,LS.get('s',{}));
 function migrate(){if(!S.v3){if(['#111111','#ffffff'].includes(S.sendInk))S.sendInk=DEF.sendInk;S.v3=true}}
@@ -343,7 +344,7 @@ const setV=$('#setV');
 function openSet(){
   inp.blur();
   $('#cMe').value=S.me;$('#cMeInk').value=S.meInk;$('#cSend').value=S.send;$('#cSendInk').value=S.sendInk;$('#cThemInk').value=S.themInk;$('#cTick').value=S.tick;
-  $('#sync').checked=S.sync;$('#alphaR').value=S.alpha;$('#liftR').value=S.lift;$('#showPic').checked=S.showPic;$('#fsR').value=S.fs;$('#fsV').textContent=S.fs;$('#topR').value=S.topAdj;$('#topV').textContent=S.topAdj;kbR.value=guessKb();$('#kbV').textContent=guessKb();$('#blurR').value=S.blur;
+  $('#sync').checked=S.sync;$('#alphaR').value=S.alpha;$('#liftR').value=S.lift;$('#showPic').checked=S.showPic;$('#fsR').value=S.fs;$('#fsV').textContent=S.fs;$('#topR').value=S.topAdj;$('#topV').textContent=S.topAdj;kbR.value=guessKb();$('#kbV').textContent=guessKb();$('#gapR').value=S.kbGap;$('#gapV').textContent=(S.kbGap>0?'+':'')+S.kbGap;$('#blurR').value=S.blur;
   $('#tTitle').value=S.title;$('#tDate').value=S.date;$('#tDate').placeholder=today();$('#tPh').value=S.ph;
   $('#showDate').checked=S.showDate;$('#showSide').checked=S.showSide;
   segs($('#tickSeg'),TICKS,S.tickStyle,k=>{S.tickStyle=k;save();render()});
@@ -475,10 +476,12 @@ const standalone=!!navigator.standalone||(matchMedia&&matchMedia('(display-mode:
 let full=Math.max(innerHeight,vv?vv.height:0,standalone&&innerWidth<innerHeight?screen.height:0),lastW=innerWidth;
 let kbOn=false,sawReal=false;
 const guessKb=()=>LS.get('kbh',0)||S.kbManual;
+let kbPx=0;
 function setKb(px){
-  root.style.setProperty('--kb',px+'px');
+  kbPx=px;const v=px>0?Math.max(0,px+(+S.kbGap||0)):0;
+  root.style.setProperty('--kb',v+'px');
   const barH=$('#bar').offsetHeight||70;
-  root.style.setProperty('--padB',(px+barH+14)+'px');
+  root.style.setProperty('--padB',(v+barH+14)+'px');
 }
 function openKb(){if(kbOn)return;kbOn=true;sawReal=false;document.body.classList.add('kb');setKb(guessKb())}
 function closeKb(){kbOn=false;sawReal=false;document.body.classList.remove('kb');setKb(0)}
@@ -516,10 +519,12 @@ $('#chat').addEventListener('pointerdown',e=>{if(e.target.closest('[data-rc]'))e
 /* 点对话空白处收起键盘：检测不到键盘收起时（比如在 Claude 里）用这个把输入栏放回去 */
 $('#chat').addEventListener('click',e=>{if(kbOn&&!e.target.closest('.bub,[data-rc]'))dropKb()});
 const kbR=$('#kbR');
+$('#kbRow').style.display=inFrame?'':'none';
+$('#gapR').addEventListener('input',e=>{S.kbGap=+e.target.value;$('#gapV').textContent=(S.kbGap>0?'+':'')+S.kbGap;if(kbOn)setKb(kbPx);save()});
 kbR.addEventListener('input',()=>{S.kbManual=+kbR.value;LS.set('kbh',0);$('#kbV').textContent=S.kbManual;save()});
 $('#kbNote').textContent=inFrame
-  ?'在 Claude 里打开时检测不到键盘的真实高度，输入栏会抬到这里设的高度。调到刚好贴住你的键盘就行，会记住。点对话空白处可以把输入栏放回底部。'
-  :'这里能自动检测键盘高度，一般不用调。检测不到时才会用这个数值。';
+  ?'「底栏与键盘的距离」往左拉底栏更贴近键盘。在 Claude 里检测不到键盘的真实高度，输入栏会抬到「键盘高度」设的位置，调到刚好贴住键盘就行。点对话空白处可以把输入栏放回底部。'
+  :'键盘高度会自动检测。「底栏与键盘的距离」往左拉底栏更贴近键盘，往右拉离得更远。';
 
 /* ---------- 吸管取色与壁纸配色 ---------- */
 let bgImg=null,pickKey=null,pickData=null,pickHex=null;
