@@ -19,8 +19,8 @@
    TYPE   默认系统字体，可换缓存过的任意字体，全页统一 */
 :root{color-scheme:light;--me:#adf5a0;--meInk:#111;--send:#adf5a0;--sendInk:#111;--themInk:#111;--tick:#8e8e93;--alpha:.85;--blur:22px;--font:-apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue","Noto Sans SC",sans-serif;--full:100lvh;--top:0px;--kb:0px;--padB:120px;--spring:cubic-bezier(.32,1.32,.52,1);--lift:0;--topAdj:0px;--fs:16px}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%;overflow:hidden;background:#f2f3f6;color:#111;font:16px/1.4 var(--font);overscroll-behavior:none}
-body{position:fixed;inset:0}
+html,body{margin:0;height:var(--full);overflow:hidden;background:#f2f3f6;color:#111;font:16px/1.4 var(--font);overscroll-behavior:none}
+body{position:relative}
 button,input,textarea,select{font:inherit;color:inherit}
 .glass{background:rgba(255,255,255,calc(.5 + var(--lift)*.28));-webkit-backdrop-filter:blur(var(--blur)) saturate(180%) brightness(calc(1 + var(--lift)*.7));backdrop-filter:blur(var(--blur)) saturate(180%) brightness(calc(1 + var(--lift)*.7));border:1px solid rgba(255,255,255,calc(.7 + var(--lift)*.3));box-shadow:inset 0 1px 1px rgba(255,255,255,.9),inset 0 0 calc(var(--lift)*10px) rgba(255,255,255,calc(var(--lift)*.7)),inset 0 -1px 1px rgba(255,255,255,.3),0 4px 18px rgba(0,0,0,.07),0 0 calc(var(--lift)*22px) rgba(255,255,255,calc(var(--lift)*.4))}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -29,9 +29,9 @@ button,input,textarea,select{font:inherit;color:inherit}
 <body>
 
 <style>
-#bg{position:fixed;left:0;right:0;top:var(--top);height:var(--full);background:linear-gradient(160deg,#fbfbfd,#f0f2f6 55%,#f7f3f6) center/cover no-repeat;z-index:0}
+#bg{position:absolute;left:0;right:0;top:var(--top);height:var(--full);background:linear-gradient(160deg,#fbfbfd,#f0f2f6 55%,#f7f3f6) center/cover no-repeat;z-index:0}
 #shade{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none}
-#app{position:fixed;left:0;right:0;top:var(--top);height:var(--full);z-index:1;overflow:hidden}
+#app{position:absolute;left:0;right:0;top:var(--top);height:var(--full);z-index:1;overflow:hidden}
 header{position:absolute;top:0;left:0;right:0;z-index:3;display:flex;align-items:center;gap:10px;padding:calc(env(safe-area-inset-top) + 19px + var(--topAdj)) 15px 8px;pointer-events:none}
 header>*{pointer-events:auto}
 .circ{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;border:0;cursor:pointer;flex:none;padding:0}
@@ -101,7 +101,7 @@ header .sp{flex:1}
 </div>
 
 <style>
-.veil{position:fixed;left:0;right:0;top:var(--top);height:var(--full);z-index:10;background:rgba(0,0,0,.18);display:none;align-items:flex-end;justify-content:center}
+.veil{position:absolute;left:0;right:0;top:var(--top);height:var(--full);z-index:10;background:rgba(0,0,0,.18);display:none;align-items:flex-end;justify-content:center}
 .veil.open{display:flex}
 .sheet{width:min(100%,560px);max-height:86vh;overflow-y:auto;border-radius:28px 28px 0 0;padding:18px 18px calc(env(safe-area-inset-bottom) + 18px);background:rgba(250,250,252,.8)}
 .sheet h2{margin:2px 4px 12px;font-size:20px;display:flex;align-items:center;justify-content:space-between;gap:10px}
@@ -134,7 +134,7 @@ header .sp{flex:1}
 .drop svg{width:18px;height:18px}
 #pal{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 #pal button{width:30px;height:30px;border-radius:50%;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.2);cursor:pointer;padding:0}
-#pick{position:fixed;inset:0;z-index:15;touch-action:none;cursor:crosshair;display:none}
+#pick{position:absolute;left:0;right:0;top:var(--top);height:var(--full);z-index:15;touch-action:none;cursor:crosshair;display:none}
 #pick.open{display:block}
 #pickTip{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 64px);transform:translateX(-50%);padding:9px 14px;border-radius:16px;font-size:14px;white-space:nowrap;display:flex;gap:8px;align-items:center}
 #pickTip button{border:0;background:rgba(0,0,0,.08);border-radius:10px;padding:5px 10px;cursor:pointer}
@@ -488,7 +488,7 @@ function fit(){
   const vh=vv?vv.height:innerHeight;
   full=Math.max(full,innerHeight,vh,standalone&&innerWidth<innerHeight?screen.height:0);
   root.style.setProperty('--full',full+'px');
-  root.style.setProperty('--top',(vv?Math.max(0,vv.offsetTop):0)+'px');
+  root.style.setProperty('--top',Math.max(0,(vv?vv.offsetTop:0)+(window.scrollY||0))+'px');
   if(window.scrollY||window.scrollX)window.scrollTo(0,0);
   const real=Math.max(0,Math.round(full-vh));
   if(!kbOn)return;
@@ -510,7 +510,7 @@ inp.addEventListener('focus',()=>{openKb();if(window.scrollY)window.scrollTo(0,0
 inp.addEventListener('blur',()=>setTimeout(()=>{if(document.activeElement!==inp)closeKb()},60));
 if(vv){vv.addEventListener('resize',fit);vv.addEventListener('scroll',fit)}
 addEventListener('resize',fit);
-addEventListener('scroll',()=>{if(window.scrollY)window.scrollTo(0,0)});
+addEventListener('scroll',fit);
 $('#back').onclick=dropKb;
 $('#chat').addEventListener('pointerdown',e=>{if(e.target.closest('[data-rc]'))e.preventDefault()});
 /* 点对话空白处收起键盘：检测不到键盘收起时（比如在 Claude 里）用这个把输入栏放回去 */
