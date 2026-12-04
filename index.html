@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<!-- 自定义图标：把图标图片命名为 icon.png（正方形 PNG，建议 180×180 或更大），和 index.html 放在同一个文件夹。换图标时只替换 icon.png，或者改下面两行里的文件名 -->
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" type="image/png" href="icon.png">
+<!-- 添加到主屏幕时图标下面显示的名字 -->
+<meta name="apple-mobile-web-app-title" content="对话秀图">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>对话秀图</title>
+<style>
+/* VOICE  安静、干净，界面只是秀图的底板，不抢输入法和壁纸的戏
+   IDEA   一部手机上的聊天窗口，控件都是浮在壁纸上的液态玻璃
+   PICTURE 整屏就是聊天界面，设置收在右上角 ··· 的玻璃抽屉里
+   COLOUR 壁纸决定一切；我方气泡与发送键用自定义色，对方是白色磨砂
+   TYPE   默认系统字体，可换缓存过的任意字体，全页统一 */
+:root{color-scheme:light;--me:#adf5a0;--meInk:#111;--send:#adf5a0;--sendInk:#111;--themInk:#111;--tick:#8e8e93;--alpha:.85;--blur:22px;--font:-apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue","Noto Sans SC",sans-serif;--full:100lvh;--top:0px;--kb:0px;--padB:120px;--spring:cubic-bezier(.32,1.32,.52,1);--lift:0;--topAdj:0px;--fs:16px}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#f2f3f6;color:#111;font:16px/1.4 var(--font);overscroll-behavior:none}
+body{position:fixed;inset:0}
+button,input,textarea,select{font:inherit;color:inherit}
+.glass{background:rgba(255,255,255,calc(.5 + var(--lift)*.28));-webkit-backdrop-filter:blur(var(--blur)) saturate(180%) brightness(calc(1 + var(--lift)*.7));backdrop-filter:blur(var(--blur)) saturate(180%) brightness(calc(1 + var(--lift)*.7));border:1px solid rgba(255,255,255,calc(.7 + var(--lift)*.3));box-shadow:inset 0 1px 1px rgba(255,255,255,.9),inset 0 0 calc(var(--lift)*10px) rgba(255,255,255,calc(var(--lift)*.7)),inset 0 -1px 1px rgba(255,255,255,.3),0 4px 18px rgba(0,0,0,.07),0 0 calc(var(--lift)*22px) rgba(255,255,255,calc(var(--lift)*.4))}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#bg{position:fixed;left:0;right:0;top:var(--top);height:var(--full);background:linear-gradient(160deg,#fbfbfd,#f0f2f6 55%,#f7f3f6) center/cover no-repeat;z-index:0}
+#shade{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none}
+#app{position:fixed;left:0;right:0;top:var(--top);height:var(--full);z-index:1;overflow:hidden}
+header{position:absolute;top:0;left:0;right:0;z-index:3;display:flex;align-items:center;gap:10px;padding:calc(env(safe-area-inset-top) + 7px + var(--topAdj)) 15px 8px;pointer-events:none}
+header>*{pointer-events:auto}
+.circ{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;border:0;cursor:pointer;flex:none;padding:0}
+.circ svg{width:20px;height:20px}
+#title{height:44px;border-radius:22px;padding:0 15px;display:flex;align-items:center;font-weight:600;font-size:clamp(14px,calc(var(--fs) + 1px),17px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:62vw;cursor:pointer}
+header .sp{flex:1}
+</style>
+<div id="bg"><div id="shade"></div></div>
+<div id="app">
+<header>
+  <button class="circ glass" id="back" aria-label="返回"><svg viewBox="0 0 24 24" fill="none" stroke="#111" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15.5 4l-8 8 8 8"/></svg></button>
+  <div class="glass" id="title">自言自语</div>
+  <div class="sp"></div>
+  <button class="circ glass" id="more" aria-label="设置"><svg viewBox="0 0 24 24" fill="#111"><circle cx="5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="19" cy="12" r="1.9"/></svg></button>
+</header>
+
+<style>
+#chat{position:absolute;inset:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:calc(env(safe-area-inset-top) + 60px + var(--topAdj)) 15px var(--padB);display:flex;flex-direction:column;gap:6px}
+#date{align-self:center;font-size:calc(var(--fs) - 3px);font-weight:600;color:#555;min-height:20px;line-height:18px;padding:0 9px;border-radius:10px;margin-bottom:8px;flex:none}
+.row{display:flex;align-items:flex-end;gap:7px;flex:none}
+.row.me{flex-direction:row-reverse}
+.bub{position:relative;max-width:min(75%,520px);padding:6px 12px;border-radius:12px;font-size:var(--fs);line-height:1.375;white-space:pre-wrap;overflow-wrap:anywhere;cursor:pointer;-webkit-backdrop-filter:blur(var(--blur)) saturate(170%) brightness(calc(1 + var(--lift)*.6));backdrop-filter:blur(var(--blur)) saturate(170%) brightness(calc(1 + var(--lift)*.6));animation:pop .32s var(--spring)}
+.bub::before{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(180deg,rgba(255,255,255,.34),rgba(255,255,255,0) 60%);pointer-events:none}
+.me .bub{background:color-mix(in srgb,color-mix(in srgb,var(--me),#fff calc(var(--lift)*30%)) calc(var(--alpha)*100%),transparent);color:var(--meInk);box-shadow:inset 0 1px 1px rgba(255,255,255,.65),inset 0 0 0 1px rgba(255,255,255,calc(var(--lift)*.55)),inset 0 0 calc(var(--lift)*10px) rgba(255,255,255,calc(var(--lift)*.5)),inset 0 -1px 1px rgba(0,0,0,.04),0 3px 12px rgba(0,0,0,.05),0 0 calc(var(--lift)*20px) rgba(255,255,255,calc(var(--lift)*.35))}
+.me .bub{transform-origin:right center}.them .bub{transform-origin:left center}
+.them .bub{background:rgba(236,236,241,calc(var(--alpha)*.85 + var(--lift)*.12));color:var(--themInk);box-shadow:inset 0 1px 1px rgba(255,255,255,.75),inset 0 0 0 1px rgba(255,255,255,calc(var(--lift)*.55)),inset 0 0 calc(var(--lift)*10px) rgba(255,255,255,calc(var(--lift)*.5)),0 3px 12px rgba(0,0,0,.04),0 0 calc(var(--lift)*20px) rgba(255,255,255,calc(var(--lift)*.35))}
+.bub span{position:relative}
+@keyframes pop{from{transform:scale(.88);opacity:0}to{transform:none;opacity:1}}
+.rc{flex:none;border:0;background:none;padding:0 0 4px;cursor:pointer;display:grid;place-items:center;color:var(--tick);line-height:1}
+.rc.un{color:color-mix(in srgb,var(--tick) 45%,#c4c4c8)}
+.rc svg{display:block}
+.rc-soft .rc{filter:drop-shadow(0 0 1px rgba(255,255,255,.95)) drop-shadow(0 0 2px rgba(255,255,255,.8))}
+.rc-shadow .rc{filter:drop-shadow(0 1px 1.5px rgba(0,0,0,.35)) drop-shadow(0 0 3px rgba(0,0,0,.18))}
+.rc.txt{font-size:10px;font-weight:600;letter-spacing:.04em;padding-bottom:4px}
+.rc.txt.un{color:#a0a0a6}
+</style>
+<main id="chat"><div class="glass" id="date">12/4 今天</div></main>
+
+<style>
+#bar{position:absolute;left:0;right:0;bottom:var(--kb);z-index:2;padding:0 29px max(calc(env(safe-area-inset-bottom) - 4px),16px);transition:bottom .5s var(--spring),padding .5s var(--spring)}
+.kb #bar{padding:0 12px 11px}
+#box{display:flex;align-items:center;gap:6px;height:47px;border-radius:24px;padding:0 6px 0 10px;transition:transform .5s var(--spring)}
+#side{width:32px;height:34px;border:0;background:none;display:grid;place-items:center;cursor:pointer;flex:none;padding:0}
+#side svg{width:23px;height:23px;overflow:visible;filter:drop-shadow(0 0 .6px rgba(255,255,255,calc(.55 + var(--lift)*.45))) drop-shadow(0 0 .6px rgba(255,255,255,calc(.3 + var(--lift)*.7))) drop-shadow(0 0 calc(var(--lift)*7px) rgba(255,255,255,calc(var(--lift)*.65)))}
+.noside #side{display:none}
+.noside #box{padding-left:16px}
+#box{padding-left:7px}
+#iw{flex:1;height:34px;display:flex;align-items:center;overflow:visible}
+#inp{flex:none;width:calc(100% / var(--ik,1));transform:scale(var(--ik,1));transform-origin:left center;border:0;background:transparent;outline:none;font-size:var(--ifs,17px);padding:0 4px;resize:none;height:1.42em;line-height:1.42;overflow:hidden;caret-color:#111}
+#inp::placeholder{color:rgba(0,0,0,.4)}
+#send{width:52px;height:34px;border-radius:17px;border:0;display:grid;place-items:center;flex:none;cursor:pointer;padding:0;background:rgba(238,238,243,calc(.7 + var(--lift)*.25));transition:background .2s;box-shadow:inset 0 1px 1px rgba(255,255,255,.8),inset 0 0 0 1px rgba(255,255,255,calc(var(--lift)*.6)),0 0 calc(var(--lift)*14px) rgba(255,255,255,calc(var(--lift)*.45))}
+#send svg{width:21px;height:21px;stroke:rgba(0,0,0,.22)}
+#send.on{background:color-mix(in srgb,var(--send),#fff calc(var(--lift)*30%))}
+#pic{width:32px;height:32px;display:grid;place-items:center;flex:none;color:#3c3c43;pointer-events:none}
+#pic svg{width:26px;height:26px}
+.nopic #pic{display:none}
+#send.on svg{stroke:var(--sendInk)}
+</style>
+<div id="bar">
+  <div class="glass" id="box">
+    <button id="side" aria-label="切换发送方"></button>
+    <div id="iw"><textarea id="inp" rows="1" placeholder="今天有什么新想法？" enterkeyhint="send"></textarea></div>
+    <span id="pic" aria-hidden="true"><svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M8 7.5V6.2a2 2 0 0 1 2-2h12.3a2 2 0 0 1 2 2v10.6a2 2 0 0 1-2 2H21"/><rect x="3.7" y="8.6" width="17.3" height="14.6" rx="2"/><path d="M3.9 20.2l4.9-4.7a1.4 1.4 0 0 1 1.9 0l4 3.8 2-1.8a1.4 1.4 0 0 1 1.9 0l2.4 2.2" stroke-linecap="round"/><circle cx="15.4" cy="12.8" r="1.5" fill="currentColor" stroke="none"/></svg></span>
+    <button id="send" aria-label="发送（长按以对方身份发送）"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19.5V5M5.5 11.5L12 5l6.5 6.5"/></svg></button>
+  </div>
+</div>
+</div>
+
+<style>
+.veil{position:fixed;inset:0;z-index:10;background:rgba(0,0,0,.18);display:none;align-items:flex-end;justify-content:center}
+.veil.open{display:flex}
+.sheet{width:min(100%,560px);max-height:86vh;overflow-y:auto;border-radius:28px 28px 0 0;padding:18px 18px calc(env(safe-area-inset-bottom) + 18px);background:rgba(250,250,252,.8)}
+.sheet h2{margin:2px 4px 12px;font-size:20px}
+.sheet h3{margin:18px 4px 8px;font-size:13px;font-weight:600;color:#666}
+.grp{background:rgba(255,255,255,.72);border-radius:18px;padding:4px 14px}
+.it{display:flex;align-items:center;gap:10px;min-height:50px;border-bottom:1px solid rgba(0,0,0,.06);flex-wrap:wrap}
+.it:last-child{border-bottom:0}
+.it label,.it .lb{flex:1}
+.it input[type=color]{width:44px;height:32px;border:0;border-radius:10px;padding:0;background:none;cursor:pointer}
+.it input[type=text],.it input[type=url]{flex:1.4;border:0;background:rgba(0,0,0,.05);border-radius:10px;padding:9px 10px;font-size:16px;outline:none}
+.it input[type=range]{flex:1.2;accent-color:#333}
+.it input[type=checkbox]{width:22px;height:22px;accent-color:#333;vertical-align:-5px}
+.seg{display:flex;background:rgba(0,0,0,.06);border-radius:11px;padding:2px;gap:2px}
+.seg button{border:0;background:none;border-radius:9px;padding:7px 11px;font-size:14px;cursor:pointer;min-height:34px}
+.seg button.on{background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.12);font-weight:600}
+.btn{border:0;border-radius:14px;padding:11px 16px;min-height:44px;background:rgba(0,0,0,.06);cursor:pointer;font-weight:500}
+.btn.sm{padding:7px 12px;min-height:36px;border-radius:11px;font-size:14px}
+.btn.pri{background:#111;color:#fff}
+.btn.red{color:#d33}
+.btns{display:flex;gap:8px;flex-wrap:wrap;padding:10px 0}
+.font,.pre{display:flex;align-items:center;gap:10px;min-height:52px;border-bottom:1px solid rgba(0,0,0,.06);cursor:pointer}
+.font:last-child,.pre:last-child{border-bottom:0}
+.font .nm,.pre .nm{flex:1;font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.font .tag,.pre .tag{font-size:12px;color:#888}
+.font .dot{width:20px;height:20px;border-radius:50%;border:2px solid #bbb;flex:none}
+.font.on .dot{border:6px solid #111}
+.drop{width:36px;height:36px;border:0;border-radius:10px;background:rgba(0,0,0,.05);display:grid;place-items:center;cursor:pointer;color:#444;padding:0}
+.drop svg{width:18px;height:18px}
+#pal{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+#pal button{width:30px;height:30px;border-radius:50%;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.2);cursor:pointer;padding:0}
+#pick{position:fixed;inset:0;z-index:15;touch-action:none;cursor:crosshair;display:none}
+#pick.open{display:block}
+#pickTip{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 64px);transform:translateX(-50%);padding:9px 14px;border-radius:16px;font-size:14px;white-space:nowrap;display:flex;gap:8px;align-items:center}
+#pickTip button{border:0;background:rgba(0,0,0,.08);border-radius:10px;padding:5px 10px;cursor:pointer}
+#ring{position:fixed;width:64px;height:64px;border-radius:50%;border:4px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.25),0 6px 18px rgba(0,0,0,.25);transform:translate(-50%,-50%);pointer-events:none;display:none}
+#ring::after{content:"";position:absolute;left:50%;top:calc(100% + 34px);width:6px;height:6px;margin-left:-3px;border-radius:50%;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.4)}
+.x{border:0;background:none;color:#999;font-size:22px;width:36px;height:36px;cursor:pointer}
+.note{font-size:13px;color:#777;margin:8px 4px;line-height:1.5}
+#toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 64px);transform:translateX(-50%);z-index:20;padding:10px 16px;border-radius:16px;font-size:15px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:86vw;text-align:center}
+#toast.show{opacity:1}
+#edTxt{width:100%;min-height:90px;border:0;border-radius:14px;background:rgba(255,255,255,.85);padding:12px;font-size:17px;outline:none;resize:vertical}
+</style>
+
+<div class="veil" id="setV"><div class="sheet glass">
+  <h2>设置</h2>
+  <h3>背景（不保存，每次重新选）</h3>
+  <div class="grp">
+    <div class="it"><span class="lb">背景图片</span><button class="btn sm" id="bgPick">选择图片</button><button class="btn sm" id="bgClr">清除</button></div>
+    <div class="it"><label for="shadeR">压暗</label><input type="range" id="shadeR" min="0" max="0.6" step="0.02" value="0"></div>
+  </div>
+  <input type="file" id="bgFile" accept="image/*" hidden>
+
+  <h3>颜色</h3>
+  <div class="grp">
+    <div class="it" id="palRow" style="display:none"><span class="lb">壁纸配色<br><small style="color:#888">点一下设为我方气泡色</small></span><div id="pal"></div></div>
+    <div class="it"><label for="cMe">我方气泡</label><button class="drop" data-drop="me" aria-label="从壁纸取色"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4.5l5 5M17 2.8a2.4 2.4 0 0 1 3.4 3.4l-2.6 2.6-3.4-3.4zM15.6 8.4L7 17l-3.2 1.2L5 15l8.6-8.6"/></svg></button><input type="color" id="cMe"></div>
+    <div class="it"><label for="cMeInk">我方文字</label><button class="drop" data-drop="meInk" aria-label="从壁纸取色"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4.5l5 5M17 2.8a2.4 2.4 0 0 1 3.4 3.4l-2.6 2.6-3.4-3.4zM15.6 8.4L7 17l-3.2 1.2L5 15l8.6-8.6"/></svg></button><input type="color" id="cMeInk"></div>
+    <div class="it"><label><input type="checkbox" id="sync"> 发送键跟随我方气泡色</label></div>
+    <div class="it"><label for="cSend">发送键</label><button class="drop" data-drop="send" aria-label="从壁纸取色"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4.5l5 5M17 2.8a2.4 2.4 0 0 1 3.4 3.4l-2.6 2.6-3.4-3.4zM15.6 8.4L7 17l-3.2 1.2L5 15l8.6-8.6"/></svg></button><input type="color" id="cSend"></div>
+    <div class="it"><label for="cSendInk">发送键箭头</label><button class="drop" data-drop="sendInk" aria-label="从壁纸取色"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4.5l5 5M17 2.8a2.4 2.4 0 0 1 3.4 3.4l-2.6 2.6-3.4-3.4zM15.6 8.4L7 17l-3.2 1.2L5 15l8.6-8.6"/></svg></button><input type="color" id="cSendInk"></div>
+    <div class="it"><label for="cThemInk">对方文字</label><button class="drop" data-drop="themInk" aria-label="从壁纸取色"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4.5l5 5M17 2.8a2.4 2.4 0 0 1 3.4 3.4l-2.6 2.6-3.4-3.4zM15.6 8.4L7 17l-3.2 1.2L5 15l8.6-8.6"/></svg></button><input type="color" id="cThemInk"></div>
+    <div class="it"><label for="alphaR">气泡不透明度</label><input type="range" id="alphaR" min="0.35" max="1" step="0.01"></div>
+    <div class="it"><label for="blurR">玻璃模糊</label><input type="range" id="blurR" min="0" max="40" step="1"></div>
+    <div class="it"><label for="liftR">玻璃加亮</label><input type="range" id="liftR" min="0" max="1" step="0.02"></div>
+  </div>
+  <p class="note">壁纸偏深时把「玻璃加亮」往右拉，气泡和顶栏会透出提亮后的壁纸，边缘带一圈白光。吸管按钮可以直接在壁纸上取色。</p>
+
+  <h3>键盘</h3>
+  <div class="grp">
+    <div class="it"><label for="kbR">键盘高度 <b id="kbV"></b></label><input type="range" id="kbR" min="160" max="560" step="1"></div>
+  </div>
+  <p class="note" id="kbNote"></p>
+
+  <h3>已读标记</h3>
+  <div class="grp">
+    <div class="it"><span class="lb">样式</span><div class="seg" id="tickSeg"></div></div>
+    <div class="it"><span class="lb">描边</span><div class="seg" id="rcfxSeg"></div></div>
+    <div class="it"><span class="lb">新消息默认</span><div class="seg" id="defSeg"></div></div>
+    <div class="it"><label for="cTick">标记颜色</label><button class="drop" data-drop="tick" aria-label="从壁纸取色"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4.5l5 5M17 2.8a2.4 2.4 0 0 1 3.4 3.4l-2.6 2.6-3.4-3.4zM15.6 8.4L7 17l-3.2 1.2L5 15l8.6-8.6"/></svg></button><input type="color" id="cTick"></div>
+  </div>
+  <p class="note">点气泡旁的标记可以直接切换已读和未读。</p>
+
+  <h3>字体（会缓存，下次一键切换）</h3>
+  <div class="grp" id="fontList"></div>
+  <div class="grp" style="margin-top:8px">
+    <div class="it"><input type="url" id="fUrl" placeholder="字体链接：CSS 或 .woff2/.ttf/.otf" autocomplete="off"></div>
+    <div class="it"><input type="text" id="fName" placeholder="字体名（Google Fonts 可不填）" autocomplete="off"></div>
+    <div class="btns"><button class="btn pri sm" id="fAdd">添加链接字体</button><button class="btn sm" id="fUp">上传字体文件</button></div>
+  </div>
+  <input type="file" id="fFile" accept=".ttf,.otf,.woff,.woff2,font/*" hidden>
+  <p class="note" id="fNote"></p>
+
+  <h3>显示</h3>
+  <div class="grp">
+    <div class="it"><label for="fsR">字号 <b id="fsV"></b></label><input type="range" id="fsR" min="12" max="20" step="0.5"></div>
+    <div class="it"><label for="tTitle">标题</label><input type="text" id="tTitle"></div>
+    <div class="it"><label for="tDate">日期标签</label><input type="text" id="tDate"></div>
+    <div class="it"><label for="tPh">输入框提示</label><input type="text" id="tPh"></div>
+    <div class="it"><label><input type="checkbox" id="showDate"> 显示日期标签</label></div>
+    <div class="it"><label><input type="checkbox" id="showSide"> 显示切换发送方按钮</label></div>
+    <div class="it"><label><input type="checkbox" id="showPic"> 显示图片按钮（装饰）</label></div>
+    <div class="it"><label for="topR">顶栏位置微调 <b id="topV"></b></label><input type="range" id="topR" min="-40" max="60" step="1"></div>
+  </div>
+  <p class="note">点发送键是我方发送，长按发送键是对方发送。隐藏切换按钮后截图更干净。点气泡可以编辑、改方向或删除。</p>
+
+  <h3>示例对话（自动保留上次的文案）</h3>
+  <div class="grp" id="preList"></div>
+  <div class="grp" style="margin-top:8px">
+    <div class="it"><input type="text" id="preName" placeholder="给当前对话起个名字" autocomplete="off"><button class="btn pri sm" id="preSave">存为示例</button></div>
+  </div>
+  <div class="btns"><button class="btn red sm" id="wipe">清空当前对话</button></div>
+  <p class="note" id="syncNote"></p>
+  <div class="btns"><button class="btn pri" id="setClose" style="flex:1">完成</button></div>
+</div></div>
+
+<div class="veil" id="edV"><div class="sheet glass">
+  <h2>编辑气泡</h2>
+  <textarea id="edTxt"></textarea>
+  <div class="grp" style="margin-top:10px" id="edRcRow"><div class="it"><span class="lb">状态</span><div class="seg" id="edSeg"></div></div></div>
+  <div class="btns"><button class="btn" id="edFlip">换到对方</button><button class="btn red" id="edDel">删除</button><span style="flex:1"></span><button class="btn" id="edCancel">取消</button><button class="btn pri" id="edSave">保存</button></div>
+</div></div>
+
+<div id="pick"><div class="glass" id="pickTip"><span>在壁纸上按住拖动，松手取色</span><button id="pickX">取消</button></div><div id="ring"></div></div>
+<div class="glass" id="toast"></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const root=document.documentElement;
+const LS={get(k,d){try{const v=localStorage.getItem('cm.'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('cm.'+k,JSON.stringify(v))}catch(e){}}};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const toast=(t,ms=2200)=>{const e=$('#toast');e.textContent=t;e.classList.add('show');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('show'),ms)};
+const today=()=>{const d=new Date();return (d.getMonth()+1)+'/'+d.getDate()+' 今天'};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+
+/* ---------- 状态与保存 ---------- */
+const DEF={me:'#adf5a0',meInk:'#111111',send:'#adf5a0',sendInk:'#4a4a4f',themInk:'#111111',tick:'#8e8e93',sync:true,alpha:.85,blur:22,title:'自言自语',date:'',ph:'今天有什么新想法？',showDate:true,showSide:true,tickStyle:'double',defRead:'read',lift:0,showPic:true,topAdj:0,rcfx:'soft',fs:16,kbManual:Math.round(Math.min(screen.height,900)*.41)};
+const DEMO=[{w:'me',x:'到家了吗',r:'read'},{w:'them',x:'刚到，路上好堵'},{w:'me',x:'换了新键盘皮肤，打字声音好好听',r:'read'},{w:'them',x:'截图给我看看！'},{w:'me',x:'等我截一组秀图',r:'unread'}];
+const S=Object.assign({},DEF,LS.get('s',{}));
+function migrate(){if(!S.v3){if(['#111111','#ffffff'].includes(S.sendInk))S.sendInk=DEF.sendInk;S.v3=true}}
+migrate();
+let msgs=LS.get('msgs',null)||DEMO.map(m=>({...m}));
+let presets=LS.get('presets',[]);
+function fixText(){if(S.v4)return false;const f=m=>{if(m.x==='等我拍一组秀图')m.x='等我截一组秀图'};msgs.forEach(f);presets.forEach(p=>p.msgs.forEach(f));S.v4=true;return true}
+fixText();
+let fonts=LS.get('fonts',[]);let active=LS.get('font','sys');
+let side='me',remote=null,dirty=false,writing=false,saveT=null;
+
+function save(){
+  LS.set('s',S);LS.set('msgs',msgs);LS.set('presets',presets);LS.set('fonts',fonts);LS.set('font',active);
+  dirty=true;clearTimeout(saveT);saveT=setTimeout(flush,800);
+}
+async function flush(){
+  if(!remote||!dirty||writing)return;
+  writing=true;dirty=false;
+  try{await remote.set({v:2,s:S,msgs,presets,fonts:fonts.map(f=>({...f})),font:active})}catch(e){dirty=true}
+  writing=false;if(dirty)saveT=setTimeout(flush,800);
+}
+
+/* ---------- 外观 ---------- */
+const TICKS={double:'双钩',circle:'圆圈',text:'READ',none:'不显示'};
+function applyLook(){
+  const set=(k,v)=>root.style.setProperty(k,v);
+  set('--me',S.me);set('--meInk',S.meInk);set('--send',S.sync?S.me:S.send);set('--sendInk',S.sendInk);
+  set('--themInk',S.themInk);set('--tick',S.tick);set('--alpha',S.alpha);set('--lift',S.lift);set('--topAdj',S.topAdj+'px');S.fs=Math.min(20,Math.max(12,+S.fs||16));set('--fs',S.fs+'px');{const want=S.fs+1,k=want<16?want/16:1;set('--ifs',(k<1?16:want)+'px');set('--ik',k)}document.body.classList.toggle('rc-soft',S.rcfx==='soft');document.body.classList.toggle('rc-shadow',S.rcfx==='shadow');document.body.classList.toggle('nopic',!S.showPic);set('--blur',S.blur+'px');
+  $('#title').textContent=S.title;$('#title').style.visibility=S.title?'':'hidden';
+  $('#date').textContent=S.date||today();$('#date').style.display=S.showDate?'':'none';
+  $('#inp').placeholder=S.ph;
+  document.body.classList.toggle('noside',!S.showSide);
+  $('#cSend').disabled=S.sync;
+}
+function drawSide(){
+  const c=side==='me'?(S.sync?S.me:S.send):'#a3a7ae';
+  $('#side').innerHTML=`<svg viewBox="0 0 24 24"><circle cx="12" cy="8.3" r="4.1" fill="${esc(c)}"/><path d="M3.8 20.6c.8-4.1 4.1-6.3 8.2-6.3s7.4 2.2 8.2 6.3z" fill="${esc(c)}"/></svg>`;
+}
+function rcHTML(m,i){
+  if(m.w!=='me'||!m.r||m.r==='none'||S.tickStyle==='none')return '';
+  const un=m.r==='unread';
+  let inner;
+  if(S.tickStyle==='text')inner=un?'SENT':'READ';
+  else if(S.tickStyle==='circle')inner=un
+    ?'<svg width="14" height="14" viewBox="0 0 22 22"><circle cx="11" cy="11" r="9.4" fill="none" stroke="currentColor" stroke-width="2"/></svg>'
+    :'<svg width="14" height="14" viewBox="0 0 22 22"><circle cx="11" cy="11" r="10.5" fill="currentColor"/><path d="M6.6 11.4l3 3 5.8-6.4" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  else inner=un
+    ?'<svg width="16" height="12" viewBox="0 0 22 16"><path d="M3 8.6l3.7 3.7L14.2 4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+    :'<svg width="16" height="12" viewBox="0 0 22 16"><path d="M1.6 8.6l3.7 3.7L12.8 4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/><path d="M8.4 11l1.3 1.3L17.4 4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  return `<button class="rc ${un?'un':''} ${S.tickStyle==='text'?'txt':''}" data-rc="${i}" aria-label="${un?'未读':'已读'}">${inner}</button>`;
+}
+function render(anim){
+  const chat=$('#chat');
+  chat.querySelectorAll('.row').forEach(r=>r.remove());
+  chat.insertAdjacentHTML('beforeend',msgs.map((m,i)=>`<div class="row ${m.w==='me'?'me':'them'}"><div class="bub" data-i="${i}" style="${anim&&i===msgs.length-1?'':'animation:none'}"><span>${esc(m.x)}</span></div>${rcHTML(m,i)}</div>`).join(''));
+}
+const toEnd=()=>{const c=$('#chat');const t=c.scrollHeight-c.clientHeight;if(t>c.scrollTop)c.scrollTo({top:t,behavior:'smooth'})};
+
+/* ---------- 发送 ---------- */
+const inp=$('#inp'),sendB=$('#send');
+const grow=()=>sendB.classList.toggle('on',!!inp.value.trim());
+function send(who){
+  const x=inp.value.replace(/\s+$/,'');if(!x.trim())return;
+  const m={w:who,x};if(who==='me')m.r=S.defRead;
+  msgs.push(m);inp.value='';grow();save();render(true);requestAnimationFrame(toEnd);
+}
+inp.addEventListener('input',()=>{if(inp.value.includes('\n')){inp.value=inp.value.replace(/\n/g,'');send(side)}grow()});
+inp.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing&&e.keyCode!==229){e.preventDefault();send(side)}});
+let lp=null,lpFired=false;
+sendB.addEventListener('pointerdown',e=>{e.preventDefault();lpFired=false;lp=setTimeout(()=>{lpFired=true;send(side==='me'?'them':'me')},480)});
+const endLp=()=>clearTimeout(lp);
+sendB.addEventListener('pointerup',()=>{endLp();if(!lpFired)send(side)});
+sendB.addEventListener('pointerleave',endLp);sendB.addEventListener('pointercancel',endLp);
+sendB.addEventListener('contextmenu',e=>e.preventDefault());
+$('#side').addEventListener('pointerdown',e=>e.preventDefault());
+$('#side').addEventListener('click',()=>{side=side==='me'?'them':'me';drawSide();toast(side==='me'?'现在以我方发送':'现在以对方发送',1200)});
+
+/* ---------- 气泡编辑 ---------- */
+let edI=-1,edR='read';
+const segs=(el,opts,cur,fn)=>{el.innerHTML=Object.entries(opts).map(([k,v])=>`<button data-k="${k}" class="${k===cur?'on':''}">${v}</button>`).join('');el.onclick=e=>{const b=e.target.closest('button');if(!b)return;el.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));fn(b.dataset.k)}};
+$('#chat').addEventListener('click',e=>{
+  const rc=e.target.closest('[data-rc]');
+  if(rc){const m=msgs[+rc.dataset.rc];m.r=m.r==='unread'?'read':'unread';save();render();return}
+  const b=e.target.closest('.bub');if(!b)return;
+  edI=+b.dataset.i;const m=msgs[edI];edR=m.r||'none';
+  $('#edTxt').value=m.x;
+  $('#edRcRow').style.display=m.w==='me'?'':'none';
+  segs($('#edSeg'),{read:'已读',unread:'未读',none:'不显示'},edR,k=>edR=k);
+  $('#edFlip').textContent=m.w==='me'?'换到对方':'换到我方';
+  $('#edV').classList.add('open');
+});
+const closeEd=()=>$('#edV').classList.remove('open');
+$('#edCancel').onclick=closeEd;
+$('#edSave').onclick=()=>{const m=msgs[edI];if(m){m.x=$('#edTxt').value;if(m.w==='me')m.r=edR}save();render();closeEd()};
+$('#edFlip').onclick=()=>{const m=msgs[edI];if(m){m.x=$('#edTxt').value;m.w=m.w==='me'?'them':'me';if(m.w==='me'&&!m.r)m.r=S.defRead}save();render();closeEd()};
+$('#edDel').onclick=()=>{msgs.splice(edI,1);save();render();closeEd()};
+
+/* ---------- 设置面板 ---------- */
+const setV=$('#setV');
+function openSet(){
+  inp.blur();
+  $('#cMe').value=S.me;$('#cMeInk').value=S.meInk;$('#cSend').value=S.send;$('#cSendInk').value=S.sendInk;$('#cThemInk').value=S.themInk;$('#cTick').value=S.tick;
+  $('#sync').checked=S.sync;$('#alphaR').value=S.alpha;$('#liftR').value=S.lift;$('#showPic').checked=S.showPic;$('#fsR').value=S.fs;$('#fsV').textContent=S.fs;$('#topR').value=S.topAdj;$('#topV').textContent=S.topAdj;kbR.value=guessKb();$('#kbV').textContent=guessKb();$('#blurR').value=S.blur;
+  $('#tTitle').value=S.title;$('#tDate').value=S.date;$('#tDate').placeholder=today();$('#tPh').value=S.ph;
+  $('#showDate').checked=S.showDate;$('#showSide').checked=S.showSide;
+  segs($('#tickSeg'),TICKS,S.tickStyle,k=>{S.tickStyle=k;save();render()});
+  segs($('#rcfxSeg'),{none:'无',soft:'白色软描边',shadow:'阴影'},S.rcfx,k=>{S.rcfx=k;applyLook();save()});
+  segs($('#defSeg'),{read:'已读',unread:'未读'},S.defRead,k=>{S.defRead=k;save()});
+  drawFonts();drawPresets();setV.classList.add('open');
+}
+$('#more').onclick=openSet;$('#title').onclick=openSet;
+$('#setClose').onclick=()=>setV.classList.remove('open');
+[setV,$('#edV')].forEach(v=>v.addEventListener('click',e=>{if(e.target===v)v.classList.remove('open')}));
+const bind=(id,key,ev='input',fn=e=>e.target.value)=>$(id).addEventListener(ev,e=>{S[key]=fn(e);applyLook();drawSide();save()});
+bind('#cMe','me');bind('#cMeInk','meInk');bind('#cSend','send');bind('#cSendInk','sendInk');bind('#cThemInk','themInk');bind('#cTick','tick');
+bind('#sync','sync','change',e=>e.target.checked);
+bind('#alphaR','alpha','input',e=>+e.target.value);bind('#liftR','lift','input',e=>+e.target.value);bind('#showPic','showPic','change',e=>e.target.checked);bind('#fsR','fs','input',e=>{$('#fsV').textContent=e.target.value;return +e.target.value});bind('#topR','topAdj','input',e=>{$('#topV').textContent=e.target.value;return +e.target.value});bind('#blurR','blur','input',e=>+e.target.value);
+bind('#tTitle','title');bind('#tDate','date');bind('#tPh','ph');
+bind('#showDate','showDate','change',e=>e.target.checked);bind('#showSide','showSide','change',e=>e.target.checked);
+
+/* ---------- 示例对话 ---------- */
+function drawPresets(){
+  $('#preList').innerHTML=`<div class="pre" data-p="demo"><span class="nm">默认示例</span><span class="tag">${DEMO.length} 条</span></div>`+
+    presets.map((p,i)=>`<div class="pre" data-p="${i}"><span class="nm">${esc(p.name)}</span><span class="tag">${p.msgs.length} 条</span><button class="x" data-pdel="${i}" aria-label="删除">×</button></div>`).join('');
+}
+$('#preList').addEventListener('click',e=>{
+  const d=e.target.closest('[data-pdel]');
+  if(d){presets.splice(+d.dataset.pdel,1);save();drawPresets();return}
+  const r=e.target.closest('.pre');if(!r)return;
+  const src=r.dataset.p==='demo'?{name:'默认示例',msgs:DEMO}:presets[+r.dataset.p];
+  msgs=src.msgs.map(m=>({...m}));save();render();toast('已载入：'+src.name);
+});
+$('#preSave').onclick=()=>{
+  if(!msgs.length)return toast('当前对话是空的');
+  const name=$('#preName').value.trim()||('示例 '+(presets.length+1));
+  const i=presets.findIndex(p=>p.name===name);
+  const p={name,msgs:msgs.map(m=>({...m}))};
+  if(i>=0)presets[i]=p;else presets.push(p);
+  $('#preName').value='';save();drawPresets();toast(i>=0?'已覆盖：'+name:'已存为示例：'+name);
+};
+let wipeArm=0;
+$('#wipe').onclick=e=>{if(Date.now()-wipeArm<2500){msgs=[];save();render();e.target.textContent='清空当前对话';toast('已清空')}else{wipeArm=Date.now();e.target.textContent='再点一次确认清空';setTimeout(()=>e.target.textContent='清空当前对话',2500)}};
+
+/* ---------- 背景（不缓存） ---------- */
+$('#bgPick').onclick=()=>$('#bgFile').click();
+$('#bgFile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+  const r=new FileReader();r.onload=()=>{$('#bg').style.backgroundImage=`url("${r.result}")`;const im=new Image();im.onload=()=>{bgImg=im;drawPalette()};im.src=r.result};r.readAsDataURL(f)};
+$('#bgClr').onclick=()=>{$('#bg').style.backgroundImage='';bgImg=null;drawPalette()};
+$('#shadeR').oninput=e=>$('#shade').style.opacity=e.target.value;
+
+/* ---------- 字体（IndexedDB 缓存文件） ---------- */
+const SYS='-apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue","Noto Sans SC",sans-serif';
+let dbP=null;
+const db=()=>dbP||(dbP=new Promise((res,rej)=>{try{const r=indexedDB.open('chatmock',1);r.onupgradeneeded=()=>r.result.createObjectStore('fonts');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}catch(e){rej(e)}}));
+const idb=(mode,fn)=>db().then(d=>new Promise((res,rej)=>{const tx=d.transaction('fonts',mode);const q=fn(tx.objectStore('fonts'));tx.oncomplete=()=>res(q&&q.result);tx.onerror=()=>rej(tx.error)}));
+const iGet=k=>idb('readonly',s=>s.get(k)),iPut=(k,v)=>idb('readwrite',s=>s.put(v,k)),iDel=k=>idb('readwrite',s=>s.delete(k));
+
+const loaded=new Set();
+const fam=f=>f.kind==='css'?f.family:'cmf_'+f.id;
+
+async function loadFont(f){
+  if(loaded.has(f.id))return;
+  if(f.kind==='css'){
+    if(!document.querySelector(`link[data-f="${f.id}"]`)){const l=document.createElement('link');l.rel='stylesheet';l.href=f.url;l.dataset.f=f.id;document.head.appendChild(l)}
+  }else{
+    let buf=await iGet(f.id).catch(()=>null);
+    if(!buf){
+      if(f.kind!=='file')throw new Error('缓存里找不到这个字体文件，请重新上传');
+      const r=await fetch(f.url);if(!r.ok)throw new Error('下载失败 '+r.status);
+      buf=await r.arrayBuffer();await iPut(f.id,buf).catch(()=>{});
+    }
+    const ff=new FontFace(fam(f),buf);await ff.load();document.fonts.add(ff);
+  }
+  loaded.add(f.id);
+}
+async function useFont(id){
+  const f=fonts.find(x=>x.id===id);
+  if(!f){active='sys';root.style.setProperty('--font',SYS);save();drawFonts();return}
+  try{await loadFont(f);active=id;root.style.setProperty('--font',`"${fam(f)}",${SYS}`);save();drawFonts()}
+  catch(e){toast('字体加载失败：'+(e.message||e),3500)}
+}
+function drawFonts(){
+  const kindTxt={css:'链接',file:'文件链接 · 已缓存',local:'本地上传 · 已缓存'};
+  $('#fontList').innerHTML=`<div class="font ${active==='sys'?'on':''}" data-id="sys"><span class="dot"></span><span class="nm" style="font-family:${SYS.replace(/"/g,"'")}">系统默认</span></div>`+
+   fonts.map(f=>`<div class="font ${active===f.id?'on':''}" data-id="${esc(f.id)}"><span class="dot"></span><span class="nm" style="font-family:'${esc(fam(f))}',sans-serif">${esc(f.name)}</span><span class="tag">${kindTxt[f.kind]}</span><button class="x" data-del="${esc(f.id)}" aria-label="删除">×</button></div>`).join('');
+  fonts.forEach(f=>{if(loaded.has(f.id)||f.kind==='css')loadFont(f).catch(()=>{})});
+}
+$('#fontList').addEventListener('click',async e=>{
+  const d=e.target.closest('[data-del]');
+  if(d){const id=d.dataset.del;fonts=fonts.filter(f=>f.id!==id);save();iDel(id).catch(()=>{});if(active===id)useFont('sys');else drawFonts();return}
+  const r=e.target.closest('.font');if(r)useFont(r.dataset.id);
+});
+function gFamily(u){try{const q=new URL(u).searchParams.get('family');return q?q.split(':')[0].replace(/\+/g,' '):''}catch(e){return ''}}
+$('#fAdd').onclick=async()=>{
+  const url=$('#fUrl').value.trim();let name=$('#fName').value.trim();
+  if(!/^https?:\/\//.test(url))return toast('请粘贴以 http 开头的字体链接');
+  const isFile=/\.(woff2?|ttf|otf)(\?|#|$)/i.test(url);
+  const f={id:uid(),url,kind:isFile?'file':'css',name:'',family:''};
+  if(!isFile){
+    let family=/fonts\.googleapis\.com/.test(url)?gFamily(url):'';
+    if(!family){try{const t=await (await fetch(url)).text();const m=t.match(/font-family\s*:\s*['"]?([^;'"}]+)/i);if(m)family=m[1].trim()}catch(e){}}
+    if(!family)family=name;
+    if(!family)return toast('读不到这条链接里的字体名，请在下面填上字体名',3500);
+    f.family=family;
+  }
+  f.name=name||f.family||url.split('/').pop().split('?')[0].replace(/\.\w+$/,'');
+  toast('正在加载字体…',8000);
+  try{await loadFont(f)}catch(e){return toast('加载失败：'+(e.message||'这个链接在当前页面打不开'),4000)}
+  fonts.push(f);save();$('#fUrl').value='';$('#fName').value='';
+  await useFont(f.id);toast('已添加并切换：'+f.name);
+};
+$('#fUp').onclick=()=>$('#fFile').click();
+$('#fFile').onchange=async e=>{
+  const file=e.target.files[0];e.target.value='';if(!file)return;
+  const f={id:uid(),kind:'local',name:file.name.replace(/\.\w+$/,''),url:''};
+  try{const buf=await file.arrayBuffer();await iPut(f.id,buf);fonts.push(f);save();await useFont(f.id);toast('已缓存并切换：'+f.name)}
+  catch(err){toast('这个文件没法当字体用，或浏览器不让缓存',3500)}
+};
+$('#fNote').textContent=location.hostname.endsWith('claude.ai')||location.hostname.includes('claudeusercontent')
+  ?'在 Claude 里打开时，只能用 Google Fonts 链接和上传字体文件；其他网站的字体链接会被拦。放到 GitHub Pages 上就都能用。'
+  :'支持 Google Fonts 等 CSS 链接、直接的 .woff2/.ttf/.otf 链接，也可以上传字体文件。文件类字体会存进浏览器，下次秒切。';
+
+/* ---------- 键盘：只抬底栏，对话和顶栏不动 ---------- */
+const vv=window.visualViewport;
+const inFrame=(()=>{try{return window.self!==window.top}catch(e){return true}})();
+let full=Math.max(innerHeight,vv?vv.height:0),lastW=innerWidth;
+let kbOn=false,sawReal=false;
+const guessKb=()=>LS.get('kbh',0)||S.kbManual;
+function setKb(px){
+  root.style.setProperty('--kb',px+'px');
+  const barH=$('#bar').offsetHeight||70;
+  root.style.setProperty('--padB',(px+barH+14)+'px');
+}
+function openKb(){if(kbOn)return;kbOn=true;sawReal=false;document.body.classList.add('kb');setKb(guessKb())}
+function closeKb(){kbOn=false;sawReal=false;document.body.classList.remove('kb');setKb(0)}
+function dropKb(){if(document.activeElement===inp)inp.blur();closeKb()}
+function fit(){
+  if(innerWidth!==lastW){lastW=innerWidth;full=innerHeight}
+  const vh=vv?vv.height:innerHeight;
+  full=Math.max(full,innerHeight,vh);
+  root.style.setProperty('--full',full+'px');
+  root.style.setProperty('--top',(vv?Math.max(0,vv.offsetTop):0)+'px');
+  if(window.scrollY||window.scrollX)window.scrollTo(0,0);
+  const real=Math.max(0,Math.round(full-vh));
+  if(!kbOn)return;
+  if(real>120){
+    sawReal=true;
+    if(Math.abs(real-LS.get('kbh',0))>2)LS.set('kbh',real);
+    setKb(real);
+  }else if(sawReal||document.activeElement!==inp){
+    /* 键盘被收起（包括第三方键盘自带的收起键） */
+    dropKb();
+  }
+}
+inp.addEventListener('touchstart',e=>{
+  if(document.activeElement===inp){if(!kbOn)openKb();return}
+  e.preventDefault();openKb();
+  inp.focus({preventScroll:true});
+},{passive:false});
+inp.addEventListener('focus',()=>{openKb();if(window.scrollY)window.scrollTo(0,0)});
+inp.addEventListener('blur',()=>setTimeout(()=>{if(document.activeElement!==inp)closeKb()},60));
+if(vv){vv.addEventListener('resize',fit);vv.addEventListener('scroll',fit)}
+addEventListener('resize',fit);
+addEventListener('scroll',()=>{if(window.scrollY)window.scrollTo(0,0)});
+$('#back').onclick=dropKb;
+$('#chat').addEventListener('pointerdown',e=>{if(e.target.closest('[data-rc]'))e.preventDefault()});
+/* 点对话空白处收起键盘：检测不到键盘收起时（比如在 Claude 里）用这个把输入栏放回去 */
+$('#chat').addEventListener('click',e=>{if(kbOn&&!e.target.closest('.bub,[data-rc]'))dropKb()});
+const kbR=$('#kbR');
+kbR.addEventListener('input',()=>{S.kbManual=+kbR.value;LS.set('kbh',0);$('#kbV').textContent=S.kbManual;save()});
+$('#kbNote').textContent=inFrame
+  ?'在 Claude 里打开时检测不到键盘的真实高度，输入栏会抬到这里设的高度。调到刚好贴住你的键盘就行，会记住。点对话空白处可以把输入栏放回底部。'
+  :'这里能自动检测键盘高度，一般不用调。检测不到时才会用这个数值。';
+
+/* ---------- 吸管取色与壁纸配色 ---------- */
+let bgImg=null,pickKey=null,pickData=null,pickHex=null;
+const hex=(r,g,b)=>'#'+[r,g,b].map(v=>Math.round(v).toString(16).padStart(2,'0')).join('');
+function bgCanvas(){
+  const W=innerWidth,H=full,c=document.createElement('canvas');c.width=W;c.height=H;
+  const x=c.getContext('2d',{willReadFrequently:true});
+  const iw=bgImg.naturalWidth,ih=bgImg.naturalHeight,k=Math.max(W/iw,H/ih);
+  x.drawImage(bgImg,(W-iw*k)/2,(H-ih*k)/2,iw*k,ih*k);
+  const sh=+$('#shadeR').value;if(sh){x.fillStyle=`rgba(0,0,0,${sh})`;x.fillRect(0,0,W,H)}
+  return {W,H,d:x.getImageData(0,0,W,H).data};
+}
+function sample(cx,cy){
+  const {W,H,d}=pickData;const top=vv?Math.max(0,vv.offsetTop):0;
+  const X=Math.round(cx),Y=Math.round(cy-top);let r=0,g=0,b=0,n=0;
+  for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){const xx=X+dx,yy=Y+dy;if(xx<0||yy<0||xx>=W||yy>=H)continue;const o=(yy*W+xx)*4;r+=d[o];g+=d[o+1];b+=d[o+2];n++}
+  return n?hex(r/n,g/n,b/n):null;
+}
+$('#setV').addEventListener('click',e=>{
+  const b=e.target.closest('[data-drop]');if(!b)return;
+  if(!bgImg)return toast('先选一张背景图');
+  pickKey=b.dataset.drop;pickData=bgCanvas();pickHex=null;
+  $('#setV').classList.remove('open');$('#pick').classList.add('open');$('#ring').style.display='none';
+});
+const pick=$('#pick'),ring=$('#ring');
+function pickMove(e){
+  if(e.target.closest('#pickTip'))return;
+  const h=sample(e.clientX,e.clientY);if(!h)return;pickHex=h;
+  ring.style.display='block';ring.style.left=e.clientX+'px';ring.style.top=(e.clientY-70)+'px';ring.style.background=h;
+}
+pick.addEventListener('pointerdown',e=>{if(e.target.closest('#pickTip'))return;pick.setPointerCapture(e.pointerId);pickMove(e)});
+pick.addEventListener('pointermove',e=>{if(e.buttons||e.pointerType==='touch')pickMove(e)});
+pick.addEventListener('pointerup',e=>{
+  if(e.target.closest('#pickTip')||!pickHex)return;
+  S[pickKey]=pickHex;if(pickKey==='send')S.sync=false;
+  applyLook();drawSide();render();save();endPick();toast('已取色 '+pickHex,1400);
+});
+function endPick(){pick.classList.remove('open');pickData=null;openSet()}
+$('#pickX').onclick=endPick;
+function drawPalette(){
+  if(!bgImg){$('#palRow').style.display='none';return}
+  const c=document.createElement('canvas'),N=40;c.width=c.height=N;
+  const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(bgImg,0,0,N,N);
+  const d=x.getImageData(0,0,N,N).data,bins=new Map();
+  for(let o=0;o<d.length;o+=4){const key=(d[o]>>5)+','+(d[o+1]>>5)+','+(d[o+2]>>5);const v=bins.get(key)||[0,0,0,0];v[0]+=d[o];v[1]+=d[o+1];v[2]+=d[o+2];v[3]++;bins.set(key,v)}
+  const cand=[...bins.values()].sort((a,b)=>b[3]-a[3]).map(v=>[v[0]/v[3],v[1]/v[3],v[2]/v[3]]);
+  const out=[];
+  for(const c of cand){if(out.every(o=>Math.hypot(o[0]-c[0],o[1]-c[1],o[2]-c[2])>60))out.push(c);if(out.length>=6)break}
+  /* 再给每个颜色配一个提亮版本，浅色气泡更常用 */
+  const cols=out.map(c=>hex(...c.map(v=>v+(255-v)*.45)));
+  $('#pal').innerHTML=cols.map(h=>`<button data-pal="${h}" style="background:${h}" aria-label="${h}"></button>`).join('');
+  $('#palRow').style.display='';
+}
+$('#pal').addEventListener('click',e=>{const b=e.target.closest('[data-pal]');if(!b)return;S.me=b.dataset.pal;$('#cMe').value=S.me;applyLook();drawSide();save()});
+
+/* ---------- 启动 ---------- */
+applyLook();drawSide();render();grow();fit();setKb(0);
+requestAnimationFrame(()=>{const c=$('#chat');c.scrollTop=c.scrollHeight});
+if(active!=='sys')useFont(active);
+
+/* 在 Claude 里打开时，把文案和设置同步到你的账号，换设备或清缓存也在 */
+(async()=>{
+  try{
+    if(!window.claude||!claude.use)throw 0;
+    const [db,user]=await Promise.all([claude.use('db'),claude.use('user')]);
+    const id=db&&user?await user.id():null;
+    if(!id)throw 0;
+    const ref=db.doc('data/users/'+id+'/state');
+    const snap=await ref.get();
+    if(snap.exists){
+      const d=snap.data()||{};
+      if(d.s&&typeof d.s==='object'){Object.assign(S,DEF,d.s);migrate()}
+      if(Array.isArray(d.msgs))msgs=d.msgs.filter(m=>m&&typeof m.x==='string').map(m=>({w:m.w==='me'?'me':'them',x:m.x,r:m.r}));
+      if(Array.isArray(d.presets))presets=d.presets.filter(p=>p&&Array.isArray(p.msgs));
+      const fixed=fixText();
+      if(Array.isArray(d.fonts)){const have=new Set(fonts.map(f=>f.id));d.fonts.forEach(f=>{if(f&&f.id&&!have.has(f.id))fonts.push(f)})}
+      LS.set('s',S);LS.set('msgs',msgs);LS.set('presets',presets);LS.set('fonts',fonts);
+      applyLook();drawSide();render();if(fixed)save();
+      if(typeof d.font==='string'&&d.font!==active)useFont(d.font);
+    }
+    remote=ref;if(!snap.exists){dirty=true;flush()}
+    $('#syncNote').textContent='文案、示例和设置已同步到你的 Claude 账号。';
+  }catch(e){$('#syncNote').textContent='文案、示例和设置保存在这台设备的浏览器里。'}
+})();
+}
+</script>
+</body>
+</html>
