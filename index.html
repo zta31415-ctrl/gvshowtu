@@ -595,7 +595,9 @@ const vv=window.visualViewport;
 const inFrame=(()=>{try{return window.self!==window.top}catch(e){return true}})();
 /* 主屏幕全屏模式（状态栏透明）下 iOS 报的高度少了状态栏一截，要用整块屏幕的高度；非全屏模式（状态栏不透明）不需要 */
 const safeTop=(()=>{const d=document.createElement('div');d.style.cssText='position:absolute;visibility:hidden;height:env(safe-area-inset-top)';document.body.appendChild(d);const h=d.offsetHeight;d.remove();return h})();
-const standalone=(!!navigator.standalone||(matchMedia&&matchMedia('(display-mode: standalone)').matches))&&safeTop>0&&!inFrame&&screen.height-innerHeight>20&&screen.height-innerHeight<120;
+/* 只看两件确定的事：是不是从主屏幕打开的，页面是不是全屏（状态栏透明）版本 */
+const translucent=((document.querySelector('meta[name=apple-mobile-web-app-status-bar-style]')||{}).content||'')==='black-translucent';
+const standalone=(!!navigator.standalone||(matchMedia&&matchMedia('(display-mode: standalone)').matches))&&translucent&&!inFrame;
 let full=Math.max(innerHeight,vv?vv.height:0,standalone&&innerWidth<innerHeight?screen.height:0),lastW=innerWidth;
 let kbOn=false,sawReal=false;
 const guessKb=()=>LS.get('kbh',0)||S.kbManual;
