@@ -73,6 +73,9 @@ header .sp{flex:1}
 <main id="chat"><div id="date">12/4 今天</div></main>
 
 <style>
+#kbBlur{position:absolute;left:0;right:0;bottom:0;height:var(--kbh,0px);z-index:1;pointer-events:none;opacity:0;transition:opacity .3s;-webkit-backdrop-filter:blur(26px) saturate(140%);backdrop-filter:blur(26px) saturate(140%);background:rgba(255,255,255,.28)}
+.kb:not(.fake) #kbBlur{opacity:1}
+.dg #kbBlur{background:rgba(20,20,22,.45)}
 #kbImg{position:absolute;left:0;right:0;bottom:0;height:0;background:no-repeat center bottom/100% auto;z-index:2;display:none;pointer-events:none}
 .fake #kbImg.has{display:block}
 #fmeas{position:absolute;visibility:hidden;white-space:pre;font-size:var(--ifs,17px);left:0;top:0}
@@ -105,6 +108,7 @@ header .sp{flex:1}
 .nopic #pic{display:none}
 #send.on svg{stroke:var(--sendInk)}
 </style>
+<div id="kbBlur"></div>
 <div id="kbImg"></div>
 <div id="bar">
   <div class="glass" id="box">
@@ -171,6 +175,22 @@ header .sp{flex:1}
 #toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 64px);transform:translateX(-50%);z-index:20;padding:10px 16px;border-radius:16px;font-size:15px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:86vw;text-align:center}
 #toast.show{opacity:1}
 #edTxt{width:100%;min-height:90px;border:0;border-radius:14px;background:rgba(255,255,255,.85);padding:12px;font-size:17px;outline:none;resize:vertical}
+
+/* 深色玻璃：参照 iOS 深色模式下键盘上方那条栏 */
+.dg .glass{background:rgba(30,30,32,calc(.52 + var(--lift)*.15));border-color:rgba(255,255,255,.14);box-shadow:inset 0 1px 0 rgba(255,255,255,.18),inset 0 -1px 0 rgba(255,255,255,.05),0 4px 18px rgba(0,0,0,.28)}
+.dg .sheet.glass{background:rgba(250,250,252,.8);border-color:rgba(255,255,255,.7)}
+.dg #toast{background:rgba(30,30,32,.75);color:#f2f2f2}
+.dg #title{color:#f2f2f2}
+.dg #back svg{stroke:#f2f2f2}.dg #more svg{fill:#f2f2f2}
+.dg .them .bub{background:rgba(48,48,52,calc(var(--alpha)*.85));border-color:rgba(255,255,255,.1);box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 3px 12px rgba(0,0,0,.25)}
+.dg .them .bub::before{background:linear-gradient(180deg,rgba(255,255,255,.1),rgba(255,255,255,0) 60%)}
+.dg #inp{color:#f2f2f2;caret-color:#fff}.dg #inp::placeholder{color:rgba(255,255,255,.42)}
+.dg #fcaret{background:#fff}.dg #fmeas{color:#fff}
+.dg #send{background:rgba(72,72,78,.72);box-shadow:inset 0 1px 0 rgba(255,255,255,.16)}
+.dg #send svg{stroke:rgba(255,255,255,.32)}
+.dg #send.on{background:color-mix(in srgb,var(--send),#fff calc(var(--lift)*30%))}.dg #send.on svg{stroke:var(--sendInk)}
+.dg #pic{color:#d6d6da}
+.dg #fkPanel.glass,.dg #pickTip.glass{background:rgba(250,250,252,.86);border-color:rgba(255,255,255,.7);color:#111}
 </style>
 
 <div class="veil" id="setV"><div class="sheet glass">
@@ -215,6 +235,7 @@ header .sp{flex:1}
     <div class="it"><label for="cSend">发送键</label><button class="drop" data-drop="send" aria-label="从壁纸取色"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4.5l5 5M17 2.8a2.4 2.4 0 0 1 3.4 3.4l-2.6 2.6-3.4-3.4zM15.6 8.4L7 17l-3.2 1.2L5 15l8.6-8.6"/></svg></button><input type="color" id="cSend"></div>
     <div class="it"><label for="cSendInk">发送键箭头</label><button class="drop" data-drop="sendInk" aria-label="从壁纸取色"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4.5l5 5M17 2.8a2.4 2.4 0 0 1 3.4 3.4l-2.6 2.6-3.4-3.4zM15.6 8.4L7 17l-3.2 1.2L5 15l8.6-8.6"/></svg></button><input type="color" id="cSendInk"></div>
     <div class="it"><label for="cThemInk">对方文字</label><button class="drop" data-drop="themInk" aria-label="从壁纸取色"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4.5l5 5M17 2.8a2.4 2.4 0 0 1 3.4 3.4l-2.6 2.6-3.4-3.4zM15.6 8.4L7 17l-3.2 1.2L5 15l8.6-8.6"/></svg></button><input type="color" id="cThemInk"></div>
+    <div class="it"><span class="lb">玻璃色调</span><div class="seg" id="toneSeg"></div></div>
     <div class="it"><label for="alphaR">气泡不透明度</label><input type="range" id="alphaR" min="0.35" max="1" step="0.01"></div>
     <div class="it"><label for="blurR">玻璃模糊</label><input type="range" id="blurR" min="0" max="40" step="1"></div>
     <div class="it"><label for="liftR">玻璃加亮</label><input type="range" id="liftR" min="0" max="1" step="0.02"></div>
@@ -312,7 +333,7 @@ const today=()=>{const d=new Date();return (d.getMonth()+1)+'/'+d.getDate()+' �
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 
 /* ---------- 状态与保存 ---------- */
-const DEF={themes:[],thLight:'',thDark:'',dl:'⋆｡˚',dr:'˚｡⋆',fakeGap:6,me:'#adf5a0',meInk:'#111111',send:'#adf5a0',sendInk:'#4a4a4f',themInk:'#111111',tick:'#8e8e93',sync:true,alpha:.85,blur:22,title:'我の秀图',date:'',ph:'想说的都写在这里～',showDate:true,showSide:true,tickStyle:'double',defRead:'read',lift:0,kbGap:-8,showPic:true,topAdj:0,rcfx:'soft',fs:16,kbManual:Math.round(Math.min(screen.height,900)*.41)};
+const DEF={shade:0,tone:'light',themes:[],thLight:'',thDark:'',dl:'⋆｡˚',dr:'˚｡⋆',fakeGap:6,me:'#adf5a0',meInk:'#111111',send:'#adf5a0',sendInk:'#4a4a4f',themInk:'#111111',tick:'#8e8e93',sync:true,alpha:.85,blur:22,title:'我の秀图',date:'',ph:'想说的都写在这里～',showDate:true,showSide:true,tickStyle:'double',defRead:'read',lift:0,kbGap:-8,showPic:true,topAdj:0,rcfx:'soft',fs:16,kbManual:Math.round(Math.min(screen.height,900)*.41)};
 const DEMO=[{w:'me',x:'到家了吗',r:'read'},{w:'them',x:'刚到，路上好堵'},{w:'me',x:'换了新键盘皮肤，打字声音好好听',r:'read'},{w:'them',x:'给我看看！'},{w:'me',x:'等我截一组秀图',r:'unread'}];
 const S=Object.assign({},DEF,LS.get('s',{}));
 function migrate(){if(S.title==='自言自语'||S.title==='悄悄话')S.title='我の秀图';if(S.ph==='今天有什么新想法？')S.ph='想说的都写在这里～';if(!S.v3){if(['#111111','#ffffff'].includes(S.sendInk))S.sendInk=DEF.sendInk;S.v3=true}}
@@ -340,7 +361,7 @@ const TICKS={double:'双钩',circle:'圆圈',text:'READ',none:'不显示'};
 function applyLook(){
   const set=(k,v)=>root.style.setProperty(k,v);
   set('--me',S.me);set('--meInk',S.meInk);set('--send',S.sync?S.me:S.send);set('--sendInk',S.sendInk);
-  set('--themInk',S.themInk);set('--tick',S.tick);set('--alpha',S.alpha);set('--lift',S.lift);set('--topAdj',S.topAdj+'px');S.fs=Math.min(20,Math.max(12,+S.fs||16));set('--fs',S.fs+'px');{const want=S.fs+1,k=want<16?want/16:1;set('--ifs',(k<1?16:want)+'px');set('--ik',k)}document.body.classList.toggle('rc-soft',S.rcfx==='soft');document.body.classList.toggle('rc-shadow',S.rcfx==='shadow');document.body.classList.toggle('nopic',!S.showPic);set('--blur',S.blur+'px');
+  set('--themInk',S.themInk);set('--tick',S.tick);$('#shade').style.opacity=S.shade||0;document.body.classList.toggle('dg',S.tone==='dark');set('--alpha',S.alpha);set('--lift',S.lift);set('--topAdj',S.topAdj+'px');S.fs=Math.min(20,Math.max(12,+S.fs||16));set('--fs',S.fs+'px');{const want=S.fs+1,k=want<16?want/16:1;set('--ifs',(k<1?16:want)+'px');set('--ik',k)}document.body.classList.toggle('rc-soft',S.rcfx==='soft');document.body.classList.toggle('rc-shadow',S.rcfx==='shadow');document.body.classList.toggle('nopic',!S.showPic);set('--blur',S.blur+'px');
   $('#title').textContent=S.title;$('#title').style.visibility=S.title?'':'hidden';
   $('#date').textContent=[S.dl,S.date||today(),S.dr].filter(Boolean).join(' ');$('#date').style.display=S.showDate?'':'none';
   $('#inp').placeholder=S.ph;
@@ -438,17 +459,20 @@ const setV=$('#setV');
 function openSet(){
   inp.blur();
   $('#cMe').value=S.me;$('#cMeInk').value=S.meInk;$('#cSend').value=S.send;$('#cSendInk').value=S.sendInk;$('#cThemInk').value=S.themInk;$('#cTick').value=S.tick;
-  $('#sync').checked=S.sync;$('#alphaR').value=S.alpha;$('#liftR').value=S.lift;$('#showPic').checked=S.showPic;$('#fsR').value=S.fs;$('#fsV').textContent=S.fs;$('#topR').value=S.topAdj;$('#topV').textContent=S.topAdj;kbR.value=guessKb();$('#kbV').textContent=guessKb();$('#gapR').value=S.kbGap;$('#gapV').textContent=(S.kbGap>0?'+':'')+S.kbGap;$('#blurR').value=S.blur;
+  $('#sync').checked=S.sync;$('#alphaR').value=S.alpha;$('#liftR').value=S.lift;$('#shadeR').value=S.shade||0;$('#showPic').checked=S.showPic;$('#fsR').value=S.fs;$('#fsV').textContent=S.fs;$('#topR').value=S.topAdj;$('#topV').textContent=S.topAdj;kbR.value=guessKb();$('#kbV').textContent=guessKb();$('#gapR').value=S.kbGap;$('#gapV').textContent=(S.kbGap>0?'+':'')+S.kbGap;$('#blurR').value=S.blur;
   $('#tTitle').value=S.title;$('#tDate').value=S.date;$('#tDl').value=S.dl;$('#tDr').value=S.dr;$('#tDate').placeholder=today();$('#tPh').value=S.ph;
   $('#showDate').checked=S.showDate;$('#showSide').checked=S.showSide;
   segs($('#tickSeg'),TICKS,S.tickStyle,k=>{S.tickStyle=k;save();render()});
+  segs($('#toneSeg'),{light:'浅色',dark:'深色'},S.tone,k=>{const was=S.tone;S.tone=k;
+    /* 换色调时，顺手把还是默认值的对方文字颜色换成看得清的那一个 */
+    if(k==='dark'&&S.themInk==='#111111')S.themInk='#f2f2f2';if(k==='light'&&S.themInk==='#f2f2f2')S.themInk='#111111';$('#cThemInk').value=S.themInk;applyLook();save()});
   segs($('#rcfxSeg'),{none:'无',soft:'白色软描边',shadow:'阴影'},S.rcfx,k=>{S.rcfx=k;applyLook();save()});
   segs($('#defSeg'),{read:'已读',unread:'未读'},S.defRead,k=>{S.defRead=k;save()});
   drawFonts();drawPresets();drawThemes();setV.classList.add('open');
 }
 $('#more').onclick=openSet;$('#title').onclick=openSet;
 $('#setClose').onclick=()=>{setV.classList.remove('open');unKb()};
-[setV,$('#edV')].forEach(v=>v.addEventListener('click',e=>{if(e.target===v||e.target.closest('[data-close]')){if(v.id==='edV')closeEd();else{v.classList.remove('open');unKb()}}}));
+[setV,$('#edV')].forEach(v=>v.addEventListener('click',e=>{if(e.target===v&&Date.now()-fieldTs<700)return;if(e.target===v||e.target.closest('[data-close]')){if(v.id==='edV')closeEd();else{v.classList.remove('open');unKb()}}}));
 const bind=(id,key,ev='input',fn=e=>e.target.value)=>$(id).addEventListener(ev,e=>{S[key]=fn(e);applyLook();drawSide();save()});
 bind('#cMe','me');bind('#cMeInk','meInk');bind('#cSend','send');bind('#cSendInk','sendInk');bind('#cThemInk','themInk');bind('#cTick','tick');
 bind('#sync','sync','change',e=>e.target.checked);
@@ -457,7 +481,7 @@ bind('#tTitle','title');bind('#tDate','date');bind('#tDl','dl');bind('#tDr','dr'
 bind('#showDate','showDate','change',e=>e.target.checked);bind('#showSide','showSide','change',e=>e.target.checked);
 
 /* ---------- 外观方案 ---------- */
-const TH_KEYS=['me','meInk','send','sendInk','themInk','tick','sync','alpha','blur','lift','tickStyle','rcfx','defRead','fs','showPic','showSide','showDate','dl','dr','title','ph','topAdj'];
+const TH_KEYS=['shade','tone','me','meInk','send','sendInk','themInk','tick','sync','alpha','blur','lift','tickStyle','rcfx','defRead','fs','showPic','showSide','showDate','dl','dr','title','ph','topAdj'];
 function snapTheme(){const o={};TH_KEYS.forEach(k=>o[k]=S[k]);return {s:o,font:active}}
 function applyTheme(t,quiet){if(!t)return;Object.assign(S,t.s);applyLook();drawSide();render();if(t.font&&t.font!==active)useFont(t.font);save();if(!quiet)toast('已换成：'+t.name)}
 function drawThemes(){
@@ -516,7 +540,7 @@ function setBg(blob){
 $('#bgFile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
   setBg(f);iPut('bg:last',f).catch(()=>{});};
 $('#bgClr').onclick=()=>{$('#bg').style.backgroundImage='';bgImg=null;drawPalette();iDel('bg:last').catch(()=>{})};
-$('#shadeR').oninput=e=>$('#shade').style.opacity=e.target.value;
+$('#shadeR').oninput=e=>{S.shade=+e.target.value;applyLook();save()};
 
 /* ---------- 字体（IndexedDB 缓存文件） ---------- */
 const SYS='-apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue","Noto Sans SC",sans-serif';
@@ -603,7 +627,7 @@ let kbOn=false,sawReal=false;
 const guessKb=()=>LS.get('kbh',0)||S.kbManual;
 let kbPx=0;
 function setKb(px){
-  kbPx=px;const v=px>0?Math.max(0,px+(+S.kbGap||0)):0;
+  kbPx=px;const v=px>0?Math.max(0,px+(+S.kbGap||0)):0;root.style.setProperty('--kbh',px+'px');
   root.style.setProperty('--kb',v+'px');
   const barH=$('#bar').offsetHeight||70;
   root.style.setProperty('--padB',(v+barH+14)+'px');
@@ -656,7 +680,10 @@ $('#chat').addEventListener('pointerdown',e=>{if(e.target.closest('[data-rc]'))e
 /* 点对话空白处收起键盘：检测不到键盘收起时（比如在 Claude 里）用这个把输入栏放回去 */
 $('#chat').addEventListener('click',e=>{if(e.target.closest('.bub,[data-rc]'))return;if(kbOn)dropKb();else if(fakeOn)$('#fkPanel').classList.add('show')});
 /* 编辑面板里打字时，面板跟着键盘一起顶上去 */
-document.addEventListener('focusin',e=>{const t=e.target;if(t!==inp&&t.closest&&t.closest('.veil')&&/^(TEXTAREA|INPUT)$/.test(t.tagName)&&!/^(range|checkbox|color|file)$/.test(t.type)){root.style.setProperty('--skb',Math.max(0,guessKb()+(+S.kbGap||0))+'px');if(t.id==='edTxt')setTimeout(()=>t.scrollIntoView({block:'nearest'}),350)}});
+let fieldTs=0;
+document.addEventListener('focusin',e=>{const t=e.target;if(t!==inp&&t.closest&&t.closest('.veil')&&/^(TEXTAREA|INPUT)$/.test(t.tagName)&&!/^(range|checkbox|color|file)$/.test(t.type)){fieldTs=Date.now();
+  /* 等这次点按结束再把面板顶起来，否则手指松开时点到的是面板外面，面板会被关掉 */
+  setTimeout(()=>{if(document.activeElement===t){root.style.setProperty('--skb',Math.max(0,guessKb()+(+S.kbGap||0))+'px');setTimeout(()=>t.scrollIntoView({block:'nearest'}),380)}},250)}});
 document.addEventListener('focusout',e=>{setTimeout(()=>{const a=document.activeElement;if(!(a&&a!==inp&&a.closest&&a.closest('.veil')&&/^(TEXTAREA|INPUT)$/.test(a.tagName)))root.style.setProperty('--skb','0px')},80)});
 const kbR=$('#kbR');
 $('#kbRow').style.display=inFrame?'':'none';
@@ -711,7 +738,7 @@ $('#fkCrop').addEventListener('input',e=>{S.kbCrop=+e.target.value/1000;layoutFa
 $('#fkGap').addEventListener('input',e=>{S.fakeGap=+e.target.value;layoutFake();save()});
 $('#fkPanel').addEventListener('click',e=>{const b=e.target.closest('[data-nudge]');if(!b||!kbImg)return;S.kbCrop=Math.min(.98,Math.max(0,S.kbCrop+(+b.dataset.nudge)/kbImg.h));layoutFake();save()});
 $('#kbiPick').onclick=()=>$('#kbiFile').click();
-$('#kbiFile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f)return;S.kbCrop=null;setKbImg(f);iPut('kb:last',f).catch(()=>{})};
+$('#kbiFile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f)return;setKbImg(f);iPut('kb:last',f).catch(()=>{})};
 $('#kbiClr').onclick=()=>{kbImg=null;kbEl.classList.remove('has');kbEl.style.backgroundImage='';$('#kbiInfo').textContent='还没导入键盘截图，现在只是把底栏抬到键盘位置';iDel('kb:last').catch(()=>{});if(fakeOn)layoutFake()};
 
 /* ---------- 吸管取色与壁纸配色 ---------- */
@@ -723,7 +750,7 @@ function bgCanvas(){
   const solid=false,y0=0,h=H;
   const iw=bgImg.naturalWidth,ih=bgImg.naturalHeight,k=Math.max(W/iw,h/ih);
   x.drawImage(bgImg,(W-iw*k)/2,solid?y0+h-ih*k:(h-ih*k)/2,iw*k,ih*k);
-  const sh=+$('#shadeR').value;if(sh){x.fillStyle=`rgba(0,0,0,${sh})`;x.fillRect(0,0,W,H)}
+  const sh=+S.shade||0;if(sh){x.fillStyle=`rgba(0,0,0,${sh})`;x.fillRect(0,0,W,H)}
   return {W,H,d:x.getImageData(0,0,W,H).data};
 }
 function sample(cx,cy){
