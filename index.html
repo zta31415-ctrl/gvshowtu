@@ -212,7 +212,7 @@ header .sp{flex:1}
       <b>字体</b>
       <p>粘贴 Google Fonts 链接或字体文件链接，或者直接上传字体文件。添加过的字体会存起来，下次点一下就能切换。</p>
       <b>外观方案</b>
-      <p>把当前外观存成方案，以后一键换回；再给浅色和深色模式各指定一个方案，手机切换深浅色时会自动跟着换。</p>
+      <p>把壁纸压暗、气泡不透明度、玻璃模糊和玻璃加亮存成方案，以后一键换回。手机切换深浅色时，玻璃色调会自动跟着变；给浅色和深色模式各指定一个方案后，这四项也会一起换。</p>
       <b>什么会被保存</b>
       <p>对话文案、示例、设置和方案会自动保存。背景图和键盘截图只保留最近一张。这些都存在这台手机的浏览器里，换设备或清除浏览器数据后就没有了。</p>
       <b>添加到主屏幕</b>
@@ -288,11 +288,11 @@ header .sp{flex:1}
   <h3>外观方案</h3>
   <div class="grp" id="thList"></div>
   <div class="grp" style="margin-top:8px">
-    <div class="it"><input type="text" id="thName" placeholder="给当前外观起个名字，比如「深色壁纸」" autocomplete="off"><button class="btn pri sm" id="thSave">存为方案</button></div>
+    <div class="it"><input type="text" id="thName" placeholder="给当前这组设置起个名字，比如「深色壁纸」" autocomplete="off"><button class="btn pri sm" id="thSave">存为方案</button></div>
     <div class="it"><label for="thLight">浅色模式时用</label><select id="thLight" class="sel"></select></div>
     <div class="it"><label for="thDark">深色模式时用</label><select id="thDark" class="sel"></select></div>
   </div>
-  <p class="note">方案会保存颜色、透明度、模糊、加亮、已读标记、字号、字体、标题和装饰这些外观设置，不包括对话、背景图和键盘截图。下面两项设好后，手机切换深浅色时会自动换成对应的方案。</p>
+  <p class="note">方案只保存壁纸压暗、气泡不透明度、玻璃模糊和玻璃加亮这四项。手机切换深浅色时，玻璃色调会自动换成对应的深色或浅色；上面两项设好后，还会同时换成对应的方案。</p>
 
   <h3>示例对话（自动保留上次的文案）</h3>
   <div class="grp" id="preList"></div>
@@ -345,10 +345,16 @@ fixText();
 let fonts=LS.get('fonts',[]);let active=LS.get('font','sys');
 let side='me',remote=null,dirty=false,writing=false,saveT=null;
 
+let booting=true;
 function save(){
+  /* 记下最后一次真正修改的时间，用来判断本机和账号里哪份更新 */
+  if(!booting)S._ts=Date.now();
   LS.set('s',S);LS.set('msgs',msgs);LS.set('presets',presets);LS.set('fonts',fonts);LS.set('font',active);
   dirty=true;clearTimeout(saveT);saveT=setTimeout(flush,800);
 }
+/* 切到后台或关掉页面时立刻保存，别等计时器 */
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){clearTimeout(saveT);flush()}});
+addEventListener('pagehide',()=>{clearTimeout(saveT);flush()});
 async function flush(){
   if(!remote||!dirty||writing)return;
   writing=true;dirty=false;
@@ -463,9 +469,7 @@ function openSet(){
   $('#tTitle').value=S.title;$('#tDate').value=S.date;$('#tDl').value=S.dl;$('#tDr').value=S.dr;$('#tDate').placeholder=today();$('#tPh').value=S.ph;
   $('#showDate').checked=S.showDate;$('#showSide').checked=S.showSide;
   segs($('#tickSeg'),TICKS,S.tickStyle,k=>{S.tickStyle=k;save();render()});
-  segs($('#toneSeg'),{light:'浅色',dark:'深色'},S.tone,k=>{const was=S.tone;S.tone=k;
-    /* 换色调时，顺手把还是默认值的对方文字颜色换成看得清的那一个 */
-    if(k==='dark'&&S.themInk==='#111111')S.themInk='#f2f2f2';if(k==='light'&&S.themInk==='#f2f2f2')S.themInk='#111111';$('#cThemInk').value=S.themInk;applyLook();save()});
+  segs($('#toneSeg'),{light:'浅色',dark:'深色'},S.tone,k=>{setTone(k);$('#cThemInk').value=S.themInk;applyLook();save()});
   segs($('#rcfxSeg'),{none:'无',soft:'白色软描边',shadow:'阴影'},S.rcfx,k=>{S.rcfx=k;applyLook();save()});
   segs($('#defSeg'),{read:'已读',unread:'未读'},S.defRead,k=>{S.defRead=k;save()});
   drawFonts();drawPresets();drawThemes();setV.classList.add('open');
@@ -481,9 +485,9 @@ bind('#tTitle','title');bind('#tDate','date');bind('#tDl','dl');bind('#tDr','dr'
 bind('#showDate','showDate','change',e=>e.target.checked);bind('#showSide','showSide','change',e=>e.target.checked);
 
 /* ---------- 外观方案 ---------- */
-const TH_KEYS=['shade','tone','me','meInk','send','sendInk','themInk','tick','sync','alpha','blur','lift','tickStyle','rcfx','defRead','fs','showPic','showSide','showDate','dl','dr','title','ph','topAdj'];
-function snapTheme(){const o={};TH_KEYS.forEach(k=>o[k]=S[k]);return {s:o,font:active}}
-function applyTheme(t,quiet){if(!t)return;Object.assign(S,t.s);applyLook();drawSide();render();if(t.font&&t.font!==active)useFont(t.font);save();if(!quiet)toast('已换成：'+t.name)}
+const TH_KEYS=['shade','alpha','blur','lift'];
+function snapTheme(){const o={};TH_KEYS.forEach(k=>o[k]=S[k]);return {s:o}}
+function applyTheme(t,quiet){if(!t)return;TH_KEYS.forEach(k=>{if(k in t.s)S[k]=t.s[k]});applyLook();save();if(!quiet)toast('已换成：'+t.name)}
 function drawThemes(){
   const th=S.themes||[];
   $('#thList').innerHTML=th.length?th.map((t,i)=>`<div class="pre" data-t="${i}"><span class="dot" style="width:22px;height:22px;border-radius:50%;flex:none;background:${esc(t.s.me)};box-shadow:inset 0 0 0 1px rgba(0,0,0,.1)"></span><span class="nm">${esc(t.name)}</span><button class="x" data-tdel="${i}" aria-label="删除">×</button></div>`).join(''):'<div class="it"><span class="lb" style="color:#888">还没有方案</span></div>';
@@ -501,11 +505,16 @@ $('#thSave').onclick=()=>{
   if(i>=0)S.themes[i]=t;else S.themes.push(t);
   $('#thName').value='';save();drawThemes();toast(i>=0?'已覆盖方案：'+name:'已存为方案：'+name);
 };
-$('#thLight').onchange=e=>{S.thLight=e.target.value;save();autoTheme()};
-$('#thDark').onchange=e=>{S.thDark=e.target.value;save();autoTheme()};
+$('#thLight').onchange=e=>{S.thLight=e.target.value;save();if(!darkMq.matches)autoTheme(true)};
+$('#thDark').onchange=e=>{S.thDark=e.target.value;save();if(darkMq.matches)autoTheme(true)};
 const darkMq=matchMedia('(prefers-color-scheme: dark)');
-function autoTheme(){const n=darkMq.matches?S.thDark:S.thLight;if(!n)return;const t=(S.themes||[]).find(x=>x.name===n);if(t)applyTheme(t,true)}
-try{darkMq.addEventListener('change',()=>{autoTheme();if(setV.classList.contains('open'))openSet()})}catch(e){}
+/* 只在深浅色真的变了（或刚设好对应方案）时才套用方案，平时打开页面不动你当前的设置 */
+function setTone(k){S.tone=k;if(k==='dark'&&S.themInk==='#111111')S.themInk='#f2f2f2';if(k==='light'&&S.themInk==='#f2f2f2')S.themInk='#111111'}
+/* 只在深浅色真的变了（或刚设好对应方案）时才动：玻璃色调跟着系统走，再套用对应方案 */
+function autoTheme(force){const sc=darkMq.matches?'dark':'light';const prev=S.lastScheme;if(!force&&prev===sc)return;S.lastScheme=sc;if(!force&&!prev){save();return}
+  setTone(sc);applyLook();drawSide();render();
+  const n=sc==='dark'?S.thDark:S.thLight;const t=n&&(S.themes||[]).find(x=>x.name===n);if(t)applyTheme(t,true);else save()}
+try{darkMq.addEventListener('change',()=>{autoTheme(true);if(setV.classList.contains('open'))openSet()})}catch(e){}
 
 /* ---------- 示例对话 ---------- */
 function drawPresets(){
@@ -702,7 +711,7 @@ function setKbImg(blob){
   r.onload=()=>{const im=new Image();im.onload=()=>{
     kbImg={w:im.naturalWidth,h:im.naturalHeight};
     kbEl.style.backgroundImage=`url("${r.result}")`;kbEl.classList.add('has');
-    if(typeof S.kbCrop!=='number'||S._kbImgW!==kbImg.w+'x'+kbImg.h){S.kbCrop=guessCrop();S._kbImgW=kbImg.w+'x'+kbImg.h;save()}
+    if(typeof S.kbCrop!=='number'||S._kbImgW!==kbImg.w+'x'+kbImg.h){S.kbCrop=guessCrop();S._kbImgW=kbImg.w+'x'+kbImg.h;if(!booting)save()}
     $('#kbiInfo').textContent='已导入键盘截图';if(fakeOn)layoutFake();
   };im.src=r.result};
   r.readAsDataURL(blob);
@@ -797,7 +806,7 @@ function drawPalette(){
 $('#pal').addEventListener('click',e=>{const b=e.target.closest('[data-pal]');if(!b)return;S.me=b.dataset.pal;$('#cMe').value=S.me;applyLook();drawSide();save()});
 
 /* ---------- 启动 ---------- */
-applyLook();drawSide();render();grow();fit();setKb(0);autoTheme();
+applyLook();drawSide();render();grow();fit();setKb(0);
 requestAnimationFrame(()=>{const c=$('#chat');c.scrollTop=c.scrollHeight});
 if(active!=='sys')useFont(active);
 iGet('kb:last').then(b=>{if(b instanceof Blob)setKbImg(b)}).catch(()=>{});
@@ -812,20 +821,26 @@ iGet('bg:last').then(b=>{if(b instanceof Blob&&!bgImg)setBg(b)}).catch(()=>{});
     if(!id)throw 0;
     const ref=db.doc('data/users/'+id+'/state');
     const snap=await ref.get();
-    if(snap.exists){
-      const d=snap.data()||{};
-      if(d.s&&typeof d.s==='object'){Object.assign(S,DEF,d.s);migrate()}
+    const d=snap.exists?(snap.data()||{}):null;
+    const newer=d&&d.s&&typeof d.s==='object'&&((+d.s._ts||0)>=(+S._ts||0));
+    if(d&&!newer)dirty=true;
+    if(newer){
+      const keepCrop=S.kbCrop,keepSize=S._kbImgW;
+      Object.assign(S,DEF,d.s);migrate();
+      if(typeof S.kbCrop!=='number'&&typeof keepCrop==='number'){S.kbCrop=keepCrop;S._kbImgW=keepSize}
       if(Array.isArray(d.msgs))msgs=d.msgs.filter(m=>m&&typeof m.x==='string').map(m=>({w:m.w==='me'?'me':'them',x:m.x,r:m.r}));
       if(Array.isArray(d.presets))presets=d.presets.filter(p=>p&&Array.isArray(p.msgs));
       const fixed=fixText();
       if(Array.isArray(d.fonts)){const have=new Set(fonts.map(f=>f.id));d.fonts.forEach(f=>{if(f&&f.id&&!have.has(f.id))fonts.push(f)})}
       LS.set('s',S);LS.set('msgs',msgs);LS.set('presets',presets);LS.set('fonts',fonts);
-      applyLook();drawSide();render();if(fixed)save();autoTheme();
+      applyLook();drawSide();render();if(fixed)save();
       if(typeof d.font==='string'&&d.font!==active)useFont(d.font);
+      if(fakeOn)layoutFake();
     }
-    remote=ref;if(!snap.exists){dirty=true;flush()}
+    booting=false;autoTheme();
+    remote=ref;if(!snap.exists)dirty=true;if(dirty)flush();
     $('#syncNote').textContent='文案、示例和设置已自动保存。';
-  }catch(e){$('#syncNote').textContent='文案、示例和设置已自动保存。'}
+  }catch(e){booting=false;autoTheme();$('#syncNote').textContent='文案、示例和设置已自动保存。'}
 })();
 }
 </script>
