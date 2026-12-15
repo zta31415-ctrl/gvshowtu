@@ -212,7 +212,7 @@ header .sp{flex:1}
       <b>字体</b>
       <p>粘贴 Google Fonts 链接或字体文件链接，或者直接上传字体文件。添加过的字体会存起来，下次点一下就能切换。</p>
       <b>外观方案</b>
-      <p>把壁纸压暗、气泡不透明度、玻璃模糊和玻璃加亮存成方案，以后一键换回。手机切换深浅色时，玻璃色调会自动跟着变；给浅色和深色模式各指定一个方案后，这四项也会一起换。</p>
+      <p>把壁纸压暗、气泡不透明度、玻璃模糊、玻璃加亮和文字颜色存成方案，以后一键换回。手机切换深浅色时，玻璃色调会自动跟着变；给浅色和深色模式各指定一个方案后，这些设置也会一起换。</p>
       <b>什么会被保存</b>
       <p>对话文案、示例、设置和方案会自动保存。背景图和键盘截图只保留最近一张。这些都存在这台手机的浏览器里，换设备或清除浏览器数据后就没有了。</p>
       <b>添加到主屏幕</b>
@@ -292,7 +292,7 @@ header .sp{flex:1}
     <div class="it"><label for="thLight">浅色模式时用</label><select id="thLight" class="sel"></select></div>
     <div class="it"><label for="thDark">深色模式时用</label><select id="thDark" class="sel"></select></div>
   </div>
-  <p class="note">方案只保存壁纸压暗、气泡不透明度、玻璃模糊和玻璃加亮这四项。手机切换深浅色时，玻璃色调会自动换成对应的深色或浅色；上面两项设好后，还会同时换成对应的方案。</p>
+  <p class="note">方案保存壁纸压暗、气泡不透明度、玻璃模糊、玻璃加亮，以及我方文字、对方文字和标记的颜色。每个方案下面会列出它存的数值。手机切换深浅色时，玻璃色调会自动换成对应的深色或浅色；上面两项设好后，还会同时换成对应的方案。旧方案如果缺了文字颜色，选中后重新存一次就会补上。</p>
 
   <h3>示例对话（自动保留上次的文案）</h3>
   <div class="grp" id="preList"></div>
@@ -485,12 +485,13 @@ bind('#tTitle','title');bind('#tDate','date');bind('#tDl','dl');bind('#tDr','dr'
 bind('#showDate','showDate','change',e=>e.target.checked);bind('#showSide','showSide','change',e=>e.target.checked);
 
 /* ---------- 外观方案 ---------- */
-const TH_KEYS=['shade','alpha','blur','lift'];
+const TH_KEYS=['shade','alpha','blur','lift','meInk','themInk','tick'];
 function snapTheme(){const o={};TH_KEYS.forEach(k=>o[k]=S[k]);return {s:o}}
 function applyTheme(t,quiet){if(!t)return;TH_KEYS.forEach(k=>{if(k in t.s)S[k]=t.s[k]});applyLook();save();if(!quiet)toast('已换成：'+t.name)}
+const thSummary=o=>`压暗 ${Math.round((+o.shade||0)*100)}% · 不透明 ${Math.round((+o.alpha||0)*100)}% · 模糊 ${+o.blur||0} · 加亮 ${Math.round((+o.lift||0)*100)}%`;
 function drawThemes(){
   const th=S.themes||[];
-  $('#thList').innerHTML=th.length?th.map((t,i)=>`<div class="pre" data-t="${i}"><span class="dot" style="width:22px;height:22px;border-radius:50%;flex:none;background:${esc(t.s.me)};box-shadow:inset 0 0 0 1px rgba(0,0,0,.1)"></span><span class="nm">${esc(t.name)}</span><button class="x" data-tdel="${i}" aria-label="删除">×</button></div>`).join(''):'<div class="it"><span class="lb" style="color:#888">还没有方案</span></div>';
+  $('#thList').innerHTML=th.length?th.map((t,i)=>`<div class="pre" data-t="${i}"><span class="dot" style="width:22px;height:22px;border-radius:50%;flex:none;background:${esc(t.s.themInk||'#111')};box-shadow:inset 0 0 0 1px rgba(0,0,0,.15)"></span><span class="nm">${esc(t.name)}<small style="display:block;font-size:12px;color:#888;white-space:normal">${thSummary(t.s)}</small></span><button class="x" data-tdel="${i}" aria-label="删除">×</button></div>`).join(''):'<div class="it"><span class="lb" style="color:#888">还没有方案</span></div>';
   const opts='<option value="">不自动切换</option>'+th.map(t=>`<option value="${esc(t.name)}">${esc(t.name)}</option>`).join('');
   $('#thLight').innerHTML=opts;$('#thDark').innerHTML=opts;$('#thLight').value=S.thLight||'';$('#thDark').value=S.thDark||'';
 }
